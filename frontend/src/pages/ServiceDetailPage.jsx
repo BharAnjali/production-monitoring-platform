@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
+import { healthChecksApi, monitoringApi } from '../api/healthChecks'
 import { servicesApi } from '../api/services'
 import { EnvTag } from '../components/EnvTag'
 import { FormField } from '../components/FormField'
 import { FullPageSpinner } from '../components/FullPageSpinner'
+import { HealthHistory } from '../components/HealthHistory'
 import { StatusGlyph } from '../components/StatusGlyph'
 import { useAuth } from '../hooks/useAuth'
-import { formatDateTime, formatRelative } from '../utils/format'
+import { usePolling } from '../hooks/usePolling'
+import { formatDateTime, formatMs, formatRelative } from '../utils/format'
 import { HEALTH_LABELS } from '../utils/labels'
 
 export function ServiceDetailPage() {
@@ -17,6 +20,19 @@ export function ServiceDetailPage() {
   const [state, setState] = useState({ loading: true, service: null, error: '' })
   const [toggleError, setToggleError] = useState('')
   const [toggling, setToggling] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [checkMessage, setCheckMessage] = useState(null)
+  const [degradedMs, setDegradedMs] = useState(null)
+  const [manualRefresh, setManualRefresh] = useState(0)
+  const poll = usePolling(30_000) // live view: refresh every 30 s while visible
+  const refreshKey = poll + manualRefresh * 1000
+
+  useEffect(() => {
+    monitoringApi
+      .status()
+      .then((s) => setDegradedMs(s.config.degradedMs))
+      .catch(() => setDegradedMs(null)) // the chart just omits the threshold line
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -34,9 +50,9 @@ export function ServiceDetailPage() {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, refreshKey])
 
-  if (state.loading) return <FullPageSpinner />
+  if (state.loading && !state.service) return <FullPageSpinner />
   if (state.error) {
     return (
       <main className="page">
@@ -51,6 +67,20 @@ export function ServiceDetailPage() {
   }
 
   const s = state.service
+  const checkNow = async () => {
+    setChecking(true)
+    setCheckMessage(null)
+    try {
+      const r = await healthChecksApi.checkNow(s.id)
+      const what = r.result === 'DOWN' ? `Down: ${r.error ?? `HTTP ${r.statusCode}`}` : `${r.result === 'UP' ? 'Up' : 'Slow'}, HTTP ${r.statusCode} in ${formatMs(r.responseTimeMs)}`
+      setCheckMessage({ kind: r.result === 'DOWN' ? 'error' : 'info', text: `Checked just now. ${what}` })
+      setManualRefresh((n) => n + 1)
+    } catch (e) {
+      setCheckMessage({ kind: 'error', text: getErrorMessage(e) })
+    } finally {
+      setChecking(false)
+    }
+  }
   const toggleMonitoring = async () => {
     setToggling(true)
     setToggleError('')
@@ -86,6 +116,9 @@ export function ServiceDetailPage() {
         </div>
         {isAdmin && (
           <div className="btn-row">
+            <button className="btn" onClick={checkNow} disabled={checking}>
+              {checking ? 'Checking…' : 'Check now'}
+            </button>
             <button className="btn" onClick={toggleMonitoring} disabled={toggling}>
               {s.monitoringEnabled ? 'Pause monitoring' : 'Resume monitoring'}
             </button>
@@ -95,6 +128,11 @@ export function ServiceDetailPage() {
           </div>
         )}
       </header>
+      {checkMessage && (
+        <p role="status" className={`alert ${checkMessage.kind === 'error' ? 'alert--error' : 'alert--info'}`} style={{ marginTop: 16 }}>
+          {checkMessage.text}
+        </p>
+      )}
       {toggleError && (
         <p role="alert" className="alert alert--error" style={{ marginTop: 16 }}>
           {toggleError}
@@ -131,14 +169,7 @@ export function ServiceDetailPage() {
         </p>
       </section>
 
-      <section className="section" aria-labelledby="history-h">
-        <h2 id="history-h">Health check history</h2>
-        <p className="muted">
-          {s.monitoringEnabled
-            ? 'No checks recorded yet. Results appear here once monitoring runs.'
-            : 'Monitoring is paused, so no checks are being recorded.'}
-        </p>
-      </section>
+      <HealthHistory serviceId={s.id} degradedMs={degradedMs} refreshKey={refreshKey} monitoringEnabled={s.monitoringEnabled} />
 
       {isAdmin && <DeleteService service={s} />}
     </main>

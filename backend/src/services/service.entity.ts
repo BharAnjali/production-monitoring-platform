@@ -30,6 +30,8 @@ export enum HealthStatus {
   unique: true,
 })
 @Index(['healthStatus'])
+// The scheduler's claim query: due, monitored, not deleted, lease free.
+@Index(['monitoringEnabled', 'nextCheckAt'])
 export class Service {
   @PrimaryGeneratedColumn()
   id: number;
@@ -57,6 +59,31 @@ export class Service {
 
   @Column({ type: 'int', unsigned: true, nullable: true })
   lastResponseTimeMs: number | null;
+
+  // --- Monitoring engine state (Phase 4) ---------------------------------
+
+  /** Failed checks in a row; reaching the failure threshold makes the service UNHEALTHY. */
+  @Column({ type: 'smallint', unsigned: true, default: 0, select: false })
+  consecutiveFailures: number;
+
+  /** Successful checks in a row; reaching the recovery threshold ends UNHEALTHY. */
+  @Column({ type: 'smallint', unsigned: true, default: 0, select: false })
+  consecutiveSuccesses: number;
+
+  /** When this service is next due. NULL = due now (new or just resumed). */
+  @Column({ type: 'datetime', precision: 3, nullable: true, select: false })
+  nextCheckAt: Date | null;
+
+  /**
+   * Lease: the instance currently checking this service and until when.
+   * Prevents overlapping checks across ticks and across backend instances;
+   * an expired lease (crashed instance) is simply claimed again.
+   */
+  @Column({ type: 'varchar', length: 64, nullable: true, select: false })
+  leaseOwner: string | null;
+
+  @Column({ type: 'datetime', precision: 3, nullable: true, select: false })
+  leaseUntil: Date | null;
 
   @Column({ type: 'int', nullable: true })
   createdById: number | null;

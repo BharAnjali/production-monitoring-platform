@@ -556,6 +556,143 @@
           }
         }
       ]
+    },
+    {
+      "name": "Monitoring",
+      "item": [
+        {
+          "name": "Check history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}/health-checks?page=1&limit=20&result=DOWN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}",
+                "health-checks"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "result",
+                  "value": "DOWN"
+                }
+              ]
+            },
+            "description": "Newest first. result = UP | DEGRADED | DOWN (optional)."
+          }
+        },
+        {
+          "name": "Summary (24 h)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}/health-checks/summary?hours=24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}",
+                "health-checks",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            },
+            "description": "Uptime %, average and p95 response time, counts. hours 1..720."
+          }
+        },
+        {
+          "name": "Chart series (7 days)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}/health-checks/series?hours=168",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}",
+                "health-checks",
+                "series"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "168"
+                }
+              ]
+            },
+            "description": "About 48 evenly spaced buckets; empty buckets included."
+          }
+        },
+        {
+          "name": "Check now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}",
+                "check"
+              ]
+            },
+            "description": "ADMIN. Runs one check immediately with the same SSRF rules. 409 if a check is already running."
+          }
+        },
+        {
+          "name": "Engine status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/monitoring/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "monitoring",
+                "status"
+              ]
+            },
+            "description": "Configuration and the last run of this instance."
+          }
+        }
+      ]
     }
   ]
 }

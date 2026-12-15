@@ -12,7 +12,8 @@ const SHAPES = {
 }
 
 
-export function StatusGlyph({ status, size = 12 }) {
+/** `pulse`: only the CURRENT state of a service should animate, never history. */
+export function StatusGlyph({ status, size = 12, pulse = true }) {
   const key = normalizeStatus(status)
   const svg = (
     <svg className={`glyph glyph--${key.toLowerCase()}`} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
@@ -20,7 +21,7 @@ export function StatusGlyph({ status, size = 12 }) {
     </svg>
   )
   // Motion only where attention is needed: an unhealthy service.
-  return key === 'UNHEALTHY' ? <span className="glyph-pulse">{svg}</span> : svg
+  return key === 'UNHEALTHY' && pulse ? <span className="glyph-pulse">{svg}</span> : svg
 }
 
 /** Glyph + text label. The label carries the meaning for screen readers. */
@@ -34,3 +35,17 @@ export function StatusBadge({ status }) {
   )
 }
 
+
+const RESULT_AS_STATUS = { UP: 'HEALTHY', DEGRADED: 'DEGRADED', DOWN: 'UNHEALTHY' }
+const RESULT_LABEL = { UP: 'Up', DEGRADED: 'Slow', DOWN: 'Down' }
+
+/** One check's result (up / slow / down), drawn with the matching health shape. */
+export function ResultBadge({ result }) {
+  const status = RESULT_AS_STATUS[result] ?? 'UNKNOWN'
+  return (
+    <span className={`status status--${status.toLowerCase()}`}>
+      <StatusGlyph status={status} pulse={false} />
+      <span className="status__label">{RESULT_LABEL[result] ?? 'Unknown'}</span>
+    </span>
+  )
+}

@@ -138,6 +138,15 @@ export class ServiceResponseDto {
   }
 }
 
+export class ServiceListItemDto extends ServiceResponseDto {
+  @ApiProperty({
+    enum: ['UP', 'DEGRADED', 'DOWN'],
+    isArray: true,
+    description: 'Last 30 results, oldest first',
+  })
+  recentResults: string[];
+}
+
 export class ServiceStatsDto {
   @ApiProperty({ example: 12 }) total: number;
   @ApiProperty({ example: { PRODUCTION: 5, STAGING: 4, DEVELOPMENT: 3 } })

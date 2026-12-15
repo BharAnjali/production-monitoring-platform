@@ -26,17 +26,24 @@ export const fakeDnsLookup: DnsLookup = async (host) => {
 
 export const PASSWORD = 'Test-pass-2026';
 
-export async function createTestApp(): Promise<{
+export type TestAppOptions = {
+  /** Replace providers, e.g. the HTTP probe with a fake. */
+  overrides?: Array<{ provide: unknown; useValue: unknown }>;
+};
+
+export async function createTestApp(opts: TestAppOptions = {}): Promise<{
   app: INestApplication<App>;
   db: DataSource;
 }> {
-  const moduleRef = await Test.createTestingModule({
+  const builder = Test.createTestingModule({
     imports: [AppModule],
   })
     // Deterministic DNS: tests never depend on the network.
     .overrideProvider(DNS_LOOKUP)
-    .useValue(fakeDnsLookup)
-    .compile();
+    .useValue(fakeDnsLookup);
+  for (const o of opts.overrides ?? [])
+    builder.overrideProvider(o.provide).useValue(o.useValue);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({
     logger: false,
   });

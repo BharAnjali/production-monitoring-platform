@@ -11,6 +11,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { isDuplicateEntryError } from '../common/db-errors.js';
 import { paginate, Paginated } from '../common/dto/pagination.dto.js';
 import { UrlSafetyService } from '../common/url-safety/url-safety.service.js';
+import { HealthChecksService } from '../health-checks/health-checks.service.js';
 import { Incident, IncidentStatus } from '../incidents/incident.entity.js';
 import {
   CreateServiceDto,
@@ -35,6 +36,7 @@ export class ServicesService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly urlSafety: UrlSafetyService,
     private readonly audit: AuditLogsService,
+    private readonly healthChecks: HealthChecksService,
   ) {}
 
   async list(q: ListServicesQueryDto): Promise<Paginated<ServiceResponseDto>> {
@@ -79,8 +81,13 @@ export class ServicesService {
       .offset((q.page - 1) * q.limit)
       .limit(q.limit)
       .getManyAndCount();
+    const recent = await this.healthChecks.recentResults(rows.map((r) => r.id));
     return paginate(
-      rows.map((r) => ServiceResponseDto.from(r)),
+      rows.map((r) =>
+        Object.assign(ServiceResponseDto.from(r), {
+          recentResults: recent.get(r.id) ?? [],
+        }),
+      ),
       total,
       q,
     );
@@ -200,6 +207,14 @@ export class ServicesService {
     ) {
       changes.monitoringEnabled = dto.monitoringEnabled;
     }
+    // Scheduler state, kept out of `changes` so the audit action is derived
+    // from what the admin changed, not from engine bookkeeping.
+    const scheduling: Record<string, unknown> = {};
+    if (changes.url || changes.monitoringEnabled === true) {
+      scheduling.nextCheckAt = null; // due now
+      scheduling.consecutiveFailures = 0;
+      scheduling.consecutiveSuccesses = 0;
+    }
     if (Object.keys(changes).length === 0)
       return ServiceResponseDto.from(current);
 
@@ -207,7 +222,7 @@ export class ServicesService {
       await this.dataSource.transaction(async (manager) => {
         const result = await manager
           .getRepository(Service)
-          .update({ id }, changes);
+          .update({ id }, { ...changes, ...scheduling });
         if (!result.affected) throw new NotFoundException('Service not found'); // deleted meanwhile
         const action =
           changes.monitoringEnabled !== undefined &&

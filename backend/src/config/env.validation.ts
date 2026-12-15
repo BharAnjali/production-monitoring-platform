@@ -116,6 +116,70 @@ export class EnvironmentVariables {
   @Transform(({ obj, key }) => toBool((obj as Record<string, unknown>)[key]))
   @IsBoolean()
   MONITOR_ALLOW_PRIVATE_TARGETS: boolean = false;
+
+  /** Run the scheduler in this process (false in tests and in API-only instances). */
+  @Transform(({ obj, key }) => toBool((obj as Record<string, unknown>)[key]))
+  @IsBoolean()
+  MONITOR_ENABLED: boolean = true;
+
+  /** How often the scheduler looks for due services. */
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  MONITOR_TICK_SECONDS: number = 10;
+
+  /** Time between two checks of the same service. */
+  @IsInt()
+  @Min(10)
+  @Max(86_400)
+  MONITOR_INTERVAL_SECONDS: number = 60;
+
+  /** Whole-request timeout per check, redirects included. */
+  @IsInt()
+  @Min(500)
+  @Max(60_000)
+  MONITOR_TIMEOUT_MS: number = 10_000;
+
+  /** A successful response slower than this counts as DEGRADED. */
+  @IsInt()
+  @Min(50)
+  @Max(60_000)
+  MONITOR_DEGRADED_MS: number = 2_000;
+
+  /** Failed checks in a row before a service is UNHEALTHY. */
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  MONITOR_FAILURE_THRESHOLD: number = 3;
+
+  /** Successful checks in a row before an UNHEALTHY service is HEALTHY again. */
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  MONITOR_RECOVERY_THRESHOLD: number = 2;
+
+  /** Checks running at the same time in one instance. */
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  MONITOR_CONCURRENCY: number = 5;
+
+  /** Maximum services claimed per tick. */
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  MONITOR_BATCH_SIZE: number = 50;
+
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  MONITOR_MAX_REDIRECTS: number = 3;
+
+  /** Health-check rows older than this are deleted by the retention job. */
+  @IsInt()
+  @Min(1)
+  @Max(3650)
+  HEALTH_CHECK_RETENTION_DAYS: number = 30;
 }
 
 function toBool(value: unknown): unknown {
