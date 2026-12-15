@@ -115,7 +115,16 @@ export function UsersPage() {
         </p>
       ) : (
         <div className="table-wrap" aria-busy={result.loading}>
-          <table className="table">
+          <table className="table table--fixed">
+            {/* Fixed widths keep columns from jumping when filters change the rows. */}
+            <colgroup>
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '17%' }} />
+              <col style={{ width: '14%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Name</th>

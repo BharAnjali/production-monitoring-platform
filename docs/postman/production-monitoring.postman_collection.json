@@ -20,6 +20,10 @@
     {
       "key": "userId",
       "value": "2"
+    },
+    {
+      "key": "serviceId",
+      "value": "1"
     }
   ],
   "item": [
@@ -333,6 +337,222 @@
               "raw": "{\n  \"isActive\": false\n}"
             },
             "description": "Also revokes every session of that user."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Services",
+      "item": [
+        {
+          "name": "List services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services?page=1&limit=20&sort=health&environment=PRODUCTION",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sort",
+                  "value": "health"
+                },
+                {
+                  "key": "environment",
+                  "value": "PRODUCTION"
+                }
+              ]
+            },
+            "description": "Any signed-in user. sort=health (worst first, default) | name | updated. Filters: environment, healthStatus, monitoringEnabled, search."
+          }
+        },
+        {
+          "name": "Service stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "stats"
+              ]
+            },
+            "description": "Counts by environment and by health, from MySQL."
+          }
+        },
+        {
+          "name": "Get service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}"
+              ]
+            },
+            "description": "404 for unknown or deleted services."
+          }
+        },
+        {
+          "name": "Add service",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"payments-api\",\n  \"environment\": \"PRODUCTION\",\n  \"url\": \"https://api.example.com/health\",\n  \"description\": \"Card payments\",\n  \"monitoringEnabled\": true\n}"
+            },
+            "description": "ADMIN. 400 if the URL is unsafe (localhost, private IPs, 169.254.169.254, names resolving to them, non-http). 409 if the name exists in that environment."
+          }
+        },
+        {
+          "name": "SSRF example (refused)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"metadata\",\n  \"environment\": \"PRODUCTION\",\n  \"url\": \"http://169.254.169.254/latest/meta-data/\"\n}"
+            },
+            "description": "Expected: 400 \"This URL resolves to a private or internal address and cannot be monitored\"."
+          }
+        },
+        {
+          "name": "Edit service",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated description\"\n}"
+            },
+            "description": "ADMIN. Changing the URL resets health to UNKNOWN."
+          }
+        },
+        {
+          "name": "Pause monitoring",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monitoringEnabled\": false\n}"
+            },
+            "description": "ADMIN. Audited as MONITORING_PAUSED."
+          }
+        },
+        {
+          "name": "Delete service",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "services",
+                "{{serviceId}}"
+              ]
+            },
+            "description": "ADMIN. 204. Soft delete: history kept, name reusable. 409 while an incident is unresolved."
           }
         }
       ]

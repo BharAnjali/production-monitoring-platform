@@ -8,8 +8,14 @@ export enum AuditAction {
   UserLogin = 'USER_LOGIN',
   UserLogout = 'USER_LOGOUT',
   RefreshTokenReuseDetected = 'REFRESH_TOKEN_REUSE_DETECTED',
+  ServiceCreated = 'SERVICE_CREATED',
+  ServiceUpdated = 'SERVICE_UPDATED',
+  ServiceDeleted = 'SERVICE_DELETED',
+  MonitoringPaused = 'MONITORING_PAUSED',
+  MonitoringResumed = 'MONITORING_RESUMED',
 }
 
 export enum AuditEntity {
   User = 'USER',
+  Service = 'SERVICE',
 }

@@ -50,6 +50,8 @@ export class AuthService {
       },
       { actorId: null, action: AuditAction.UserRegistered, ip: meta.ip },
     );
+    // Registration signs the user in, so it counts as their first login.
+    user.lastLoginAt = await this.users.recordLogin(user.id);
     this.logger.log('User registered', { userId: user.id });
     return this.startSession(UserResponseDto.from(user), meta);
   }

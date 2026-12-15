@@ -47,8 +47,8 @@ The NestJS 12 scaffold included `@nestjs/observe` (a hosted telemetry SaaS) and 
 | Module | Responsibility | Phase |
 |---|---|---|
 | HealthModule | Liveness / readiness probes | 1 ✅ |
-| AuthModule, UsersModule, AuditLogsModule (base) | Registration, login, JWT cookies, refresh rotation, RBAC, user admin | 2 |
-| ServicesModule | Monitored service CRUD, search, pagination, SSRF-safe URL validation | 3 |
+| AuthModule, UsersModule, AuditLogsModule (base) | Registration, login, JWT cookies, refresh rotation, RBAC, user admin | 2 ✅ |
+| ServicesModule, UrlSafetyModule | Monitored service CRUD, search, filters, stats, soft delete, SSRF-safe URL validation | 3 ✅ |
 | MonitoringModule, HealthChecksModule | Scheduled checks, thresholds, locking, retention | 4 |
 | IncidentsModule, AlertsModule, AuditLogsModule | Detection, deduplication, lifecycle, notes, audit | 5 |
 | AnalyticsModule, ReportsModule | Aggregations, dashboard, CSV reports | 6 |
@@ -102,3 +102,28 @@ Why these choices:
 - **Admin safety:** admins can't demote or deactivate themselves, and the last active admin can't be removed. That check runs inside a transaction with row locks. Deactivating a user also revokes their sessions.
 - **Rate limits:** 100 requests/min per IP globally; login and registration have a stricter limit (`AUTH_THROTTLE_LIMIT`, default 5/min). Counts are kept in memory, so multiple instances would need Redis (Phase 7).
 - `@nestjs/jwt` + `bcrypt` were chosen over the newer `@nestjs/authentication` 0.x package, because the project spec names them and they are mature and widely known.
+
+### ADR-009: SSRF protection for monitored URLs
+Admins register URLs that the server itself will request. Without a guard, anyone with admin access could make the backend fetch `http://169.254.169.254/` (cloud credentials), `http://localhost:3306`, or anything else on the internal network.
+
+`UrlSafetyService` (`backend/src/common/url-safety/`) checks a URL in layers:
+1. **Syntax:** http or https only, no embedded `user:pass@`, fragment removed. The WHATWG URL parser normalizes tricks like `http://2130706433/` or `http://0x7f.1/` to `127.0.0.1` before any check runs.
+2. **Host name rules:** `localhost`, `*.localhost`, `*.local`, `*.internal` and `*.home.arpa` are refused without a lookup.
+3. **DNS resolution:** the name is resolved (3 s timeout), and **every** returned address must be public. One private answer among several is enough to refuse, because the client might be routed to it.
+4. **Blocked ranges:** loopback, RFC 1918, link-local and metadata, CGNAT, multicast, reserved and documentation ranges, and their IPv6 equivalents (unique-local, link-local, NAT64, 6to4). IPv4-mapped IPv6 addresses are checked against the IPv4 rules. Gotcha: Node's `BlockList` also tests IPv4 addresses against IPv6 rules in their mapped form, so blocking `::ffff:0:0/96` would block **all** of IPv4. That bug was caught by a test.
+
+**Checking at save time is not enough.** DNS can change after the check (DNS rebinding), and a target can redirect to an internal host. Phase 4 therefore re-runs the check before **each** health check, connects only to the vetted IP, and re-validates every redirect hop.
+
+`MONITOR_ALLOW_PRIVATE_TARGETS=true` relaxes rules 2–4 for a local demo only. It defaults to false.
+
+The DNS resolver is injected (`DNS_LOOKUP`), so unit and e2e tests use a fake resolver and never depend on the network.
+
+### ADR-010: Visual design system
+Built with the frontend-design guidance: a plan first, reviewed against the brief, then built and critiqued from screenshots.
+
+- **Audience and job:** developers and on-call engineers answering "what is broken right now?", often in a hurry.
+- **Principle, "color means state":** the interface is graphite on a cool grey-green paper (`--paper #f2f3f0`, `--ink #1a1d1b`). Saturated color is reserved for health (`--ok`, `--warn`, `--fail`, `--none`), so red on screen always means a real problem. Buttons are ink, not a brand blue.
+- **Signature, a status shape system** (`StatusGlyph`): healthy is a filled circle, degraded a diamond, unhealthy a triangle, unknown a hollow ring. It works for colour-blind users and in greyscale. On narrow screens tables show the glyph alone, and the label stays available to screen readers. The only ambient motion is a pulse on unhealthy glyphs, disabled under `prefers-reduced-motion`.
+- **Type:** Atkinson Hyperlegible Next (self-hosted through `@fontsource-variable`, no third-party font CDN), designed to keep l/1/I and 0/O distinct, which matters for host names. Minor-third scale from 15 px; tabular numbers; sentence case, no all-caps labels.
+- **Layout:** light sidebar with the user menu at the bottom (no top bar); flat, thin-ruled tables instead of card grids; facts as definition lists; destructive actions behind a typed confirmation.
+- **Rejected first instinct:** dark sidebar, blue accent, Inter, shadowed cards and uppercase labels, the generic SaaS kit.

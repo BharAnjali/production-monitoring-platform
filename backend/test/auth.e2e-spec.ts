@@ -40,6 +40,7 @@ describe('Auth (e2e)', () => {
         .post(`${API}/auth/register`)
         .send(valid)
         .expect(201);
+      expect(res.body.lastLoginAt).not.toBeNull(); // registration signs in
       expect(res.body).toMatchObject({
         email: 'new.user@example.com',
         role: 'DEVELOPER',
@@ -94,7 +95,9 @@ describe('Auth (e2e)', () => {
         http().post(`${API}/auth/register`).send(valid),
         http().post(`${API}/auth/register`).send(valid),
       ]);
-      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([201, 409]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        201, 409,
+      ]);
       expect(await db.getRepository(User).count()).toBe(1);
     });
   });
