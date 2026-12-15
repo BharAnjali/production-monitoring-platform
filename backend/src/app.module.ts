@@ -10,7 +10,10 @@ import { RolesGuard } from './auth/guards/roles.guard.js';
 import { EnvironmentVariables, validateEnv } from './config/env.validation.js';
 import { buildTypeOrmOptions } from './database/typeorm.options.js';
 import { UrlSafetyModule } from './common/url-safety/url-safety.module.js';
+import { HealthChecksModule } from './health-checks/health-checks.module.js';
 import { HealthModule } from './health/health.module.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ServicesModule } from './services/services.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -56,6 +59,9 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     UrlSafetyModule,
     ServicesModule,
+    ScheduleModule.forRoot(),
+    MonitoringModule,
+    HealthChecksModule,
   ],
   providers: [
     // Global guards run in this order: rate limit -> who are you -> are you allowed.

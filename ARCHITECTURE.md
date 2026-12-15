@@ -49,7 +49,7 @@ The NestJS 12 scaffold included `@nestjs/observe` (a hosted telemetry SaaS) and 
 | HealthModule | Liveness / readiness probes | 1 ✅ |
 | AuthModule, UsersModule, AuditLogsModule (base) | Registration, login, JWT cookies, refresh rotation, RBAC, user admin | 2 ✅ |
 | ServicesModule, UrlSafetyModule | Monitored service CRUD, search, filters, stats, soft delete, SSRF-safe URL validation | 3 ✅ |
-| MonitoringModule, HealthChecksModule | Scheduled checks, thresholds, locking, retention | 4 |
+| MonitoringModule, HealthChecksModule | Scheduled checks, DB leases, thresholds, history, summary and series, retention | 4 ✅ |
 | IncidentsModule, AlertsModule, AuditLogsModule | Detection, deduplication, lifecycle, notes, audit | 5 |
 | AnalyticsModule, ReportsModule | Aggregations, dashboard, CSV reports | 6 |
 
@@ -127,3 +127,37 @@ Built with the frontend-design guidance: a plan first, reviewed against the brie
 - **Type:** Atkinson Hyperlegible Next (self-hosted through `@fontsource-variable`, no third-party font CDN), designed to keep l/1/I and 0/O distinct, which matters for host names. Minor-third scale from 15 px; tabular numbers; sentence case, no all-caps labels.
 - **Layout:** light sidebar with the user menu at the bottom (no top bar); flat, thin-ruled tables instead of card grids; facts as definition lists; destructive actions behind a typed confirmation.
 - **Rejected first instinct:** dark sidebar, blue accent, Inter, shadowed cards and uppercase labels, the generic SaaS kit.
+
+### ADR-011: Monitoring engine
+**Scheduling with a database lease.** A tick runs every `MONITOR_TICK_SECONDS` (10 s). One atomic statement claims due work:
+`UPDATE services SET lease_owner = <instance>, lease_until = now + N … WHERE monitored AND due AND lease free … ORDER BY next_check_at LIMIT <batch>`.
+InnoDB row locks make each row go to exactly one claimer, which gives:
+- **No overlapping checks**, within a process (each tick also skips while the previous run is still going) and across processes. A test runs two engines on one database at once: every service is checked exactly once.
+- **Crash recovery:** a lease expires on its own (the batch time at the configured concurrency, plus a margin), and another instance takes the service over.
+- **Horizontal scale:** any number of backend instances can run the scheduler. `MONITOR_ENABLED=false` gives API-only instances.
+
+**Results are written conditionally.** The network call runs *outside* any transaction, so no row lock or connection is held while waiting on a slow server. The result is written in one transaction (insert the `health_checks` row, update the service's status, streaks and `next_check_at`, release the lease) **only if** this instance still holds the lease **and** the URL hasn't changed meanwhile. A result for a URL an admin just edited is discarded rather than shown against the new URL.
+
+**Isolation.** Checks run with a concurrency limit (`MONITOR_CONCURRENCY`). Each check catches its own errors, so one broken service never stops the others, and its lease is released.
+
+**Probe** (`HttpProbe`, Node `http`/`https`, no extra dependency):
+- re-runs the SSRF guard **at check time**;
+- pins the socket to the vetted IP with a custom `lookup` (defeats DNS rebinding; TLS still validates the real host name);
+- follows up to `MONITOR_MAX_REDIRECTS` redirects manually, re-checking every hop;
+- closes the socket once headers arrive (never downloads bodies);
+- has one deadline for everything.
+
+Response time = until final headers, redirects included.
+
+**Health rules** (`health-rules.ts`, a pure function with exhaustive tests):
+- a check is UP (< 400), DEGRADED (slower than `MONITOR_DEGRADED_MS`) or DOWN (≥ 400, or no response);
+- failures below `MONITOR_FAILURE_THRESHOLD` make the service DEGRADED; reaching it makes the service UNHEALTHY;
+- leaving UNHEALTHY needs `MONITOR_RECOVERY_THRESHOLD` successes in a row (no flapping).
+
+**Time zones.** Every SQL time comparison uses `UTC_TIMESTAMP()`. Stored DATETIMEs are UTC, while `NOW()` follows the MySQL session zone. On the development machine that zone is IST, so `NOW()` would schedule everything 5½ hours off. Chart buckets use `TIMESTAMPDIFF(SECOND, '1970-01-01', …)`, which is zone-independent (unlike `UNIX_TIMESTAMP`).
+
+**Retention.** Hourly, in batches of 5000: `health_checks` older than `HEALTH_CHECK_RETENTION_DAYS`, plus refresh tokens expired or revoked more than a day ago. Incidents, notes, alerts and audit logs are never deleted.
+
+**Charts** (built with the dataviz guidance): one measure on one axis (average response time of successful checks). Buckets containing failures are shaded with the failure status color, rather than using a second y-axis. A dashed line marks the real "slow" threshold, the tooltip explains every bucket (including failure-only ones), isolated points get a dot, and the check log is the table view. Status colors were validated with the dataviz palette script: the original amber failed deuteranopia separation from red (ΔE 2.5), so marks now use `--warn #b07d00` (ΔE 8.2) and text uses `--warn-text #8a6200` (5.5:1). The list's heartbeat strip encodes results by **height** as well as color.
+
+**Development seed history:** `npm run seed` adds 24 h of *synthetic* checks only for seed services that have no real checks yet. The statuses come from the same health rules. Skip it with `SEED_HISTORY=false`.

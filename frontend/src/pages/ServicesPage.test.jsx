@@ -34,6 +34,7 @@ describe('ServicesPage', () => {
     expect(servicesApi.list).toHaveBeenCalledWith(expect.objectContaining({ sort: 'health', page: 1 }))
     expect(within(screen.getByRole('table')).getByText('Unhealthy')).toBeInTheDocument()
     expect(screen.getByText('84 ms')).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'No checks yet' })).toHaveLength(2)
     expect(screen.getByText('Monitoring paused')).toBeInTheDocument()
     expect(screen.getAllByText('Not checked yet')).toHaveLength(2)
     expect(screen.getByText('payments.example.com/health')).toBeInTheDocument()

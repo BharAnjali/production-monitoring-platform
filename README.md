@@ -2,7 +2,7 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 3 (service management) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 4 (monitoring engine) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
@@ -112,6 +112,19 @@ Admins register the services to watch: a name (unique per environment), an envir
 **URLs are checked for SSRF.** The server refuses URLs that point to localhost, private networks or cloud metadata, including public-looking names that resolve to them. See [ADR-009](ARCHITECTURE.md#adr-009-ssrf-protection-for-monitored-urls). `MONITOR_ALLOW_PRIVATE_TARGETS=true` lifts this for a local demo only.
 
 Deleting a service is a soft delete (its history stays), and it is refused while the service has an unresolved incident.
+
+## Monitoring
+
+With the backend running, every monitored service is checked every `MONITOR_INTERVAL_SECONDS` (default 60 s):
+- A slow answer (over 2 s) is **degraded**.
+- 3 failures in a row make a service **unhealthy**.
+- 2 successes in a row make it **healthy** again.
+
+Each service page shows uptime, average and 95th-percentile response time, a response-time chart (24 h or 7 days) and the check log. Admins can run **Check now**. Lists refresh every 30 seconds while the tab is visible. All settings are in `backend/.env.example`; design notes are in [ADR-011](ARCHITECTURE.md#adr-011-monitoring-engine).
+
+Running more than one backend is safe: services are claimed with a database lease, so no service is checked twice at once. Set `MONITOR_ENABLED=false` on API-only instances.
+
+`npm run seed` also adds 24 hours of **synthetic** history to seed services that have never been checked, so charts have data on a fresh install (`SEED_HISTORY=false` to skip).
 
 ## API examples
 

@@ -25,3 +25,8 @@ export function displayUrl(url) {
     return url
   }
 }
+
+/** 84 ms, 1.2 s, 12 s */
+export function formatMs(ms) {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)} s` : `${Math.round(ms)} ms`
+}

@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import { servicesApi } from '../api/services'
 import { EnvTag } from '../components/EnvTag'
+import { Heartbeat } from '../components/Heartbeat'
 import { Pagination } from '../components/Pagination'
 import { StatusBadge } from '../components/StatusGlyph'
 import { useAuth } from '../hooks/useAuth'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { displayUrl, formatDateTime, formatRelative } from '../utils/format'
+import { usePolling } from '../hooks/usePolling'
+import { displayUrl, formatDateTime, formatMs, formatRelative } from '../utils/format'
 import { ENV_LABELS, ENVIRONMENTS, HEALTH_LABELS } from '../utils/labels'
 
 const PAGE_SIZE = 20
@@ -22,6 +24,7 @@ export function ServicesPage() {
   const [result, setResult] = useState({ loading: true, data: [], meta: null, error: '' })
   const [stats, setStats] = useState(null)
   const search = useDebouncedValue(filters.search.trim())
+  const poll = usePolling(30_000) // live list: refresh every 30 s while visible
 
   useEffect(() => {
     let cancelled = false
@@ -32,7 +35,7 @@ export function ServicesPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [poll])
 
   useEffect(() => {
     let cancelled = false
@@ -48,7 +51,7 @@ export function ServicesPage() {
     return () => {
       cancelled = true
     }
-  }, [page, search, environment, filters.healthStatus, filters.monitoringEnabled])
+  }, [page, search, environment, filters.healthStatus, filters.monitoringEnabled, poll])
 
   const startLoading = () => setResult((r) => ({ ...r, loading: true }))
   const onFilter = (e) => {
@@ -146,12 +149,12 @@ export function ServicesPage() {
             <div className="table-wrap" aria-busy={result.loading}>
               <table className="table table--fixed">
                 <colgroup>
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '24%' }} />
-                  <col style={{ width: '12%' }} />
-                  <col style={{ width: '24%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '13%' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '10%' }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -159,7 +162,7 @@ export function ServicesPage() {
                     <th>Service</th>
                     <th>Environment</th>
                     <th>Endpoint</th>
-                    <th>Last checked</th>
+                    <th>Last 30 checks</th>
                     <th className="num">Response</th>
                   </tr>
                 </thead>
@@ -194,10 +197,11 @@ export function ServicesPage() {
                         <EnvTag environment={s.environment} />
                       </td>
                       <td title={s.url}>{displayUrl(s.url)}</td>
-                      <td title={s.lastCheckedAt ? formatDateTime(s.lastCheckedAt) : undefined} className="muted">
-                        {s.lastCheckedAt ? formatRelative(s.lastCheckedAt) : 'Not checked yet'}
+                      <td title={s.lastCheckedAt ? formatDateTime(s.lastCheckedAt) : undefined}>
+                        <Heartbeat results={s.recentResults ?? []} />
+                        <span className="cell-sub">{s.lastCheckedAt ? `Checked ${formatRelative(s.lastCheckedAt)}` : 'Not checked yet'}</span>
                       </td>
-                      <td className="num">{s.lastResponseTimeMs != null ? `${s.lastResponseTimeMs} ms` : '—'}</td>
+                      <td className="num">{s.lastResponseTimeMs != null ? formatMs(s.lastResponseTimeMs) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

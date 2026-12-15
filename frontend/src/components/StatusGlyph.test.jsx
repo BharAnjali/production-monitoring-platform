@@ -33,3 +33,13 @@ describe('status glyphs', () => {
     expect(screen.getByText('Unknown')).toBeInTheDocument()
   })
 })
+
+describe('ResultBadge', () => {
+  it('uses the matching shape with up/slow/down wording and never pulses', async () => {
+    const { ResultBadge } = await import('./StatusGlyph')
+    const { container } = render(<ResultBadge result="DOWN" />)
+    expect(screen.getByText('Down')).toBeInTheDocument()
+    expect(container.querySelector('svg path')).not.toBeNull()
+    expect(container.querySelector('.glyph-pulse')).toBeNull()
+  })
+})

@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 3 complete ✅ (on branch `feature/phase-3-services`, not yet committed). Next: Phase 4 (monitoring engine).
-**Last updated:** 2026-12-15 (Phase 3)
+**Current phase:** Phase 4 complete ✅ (on branch `feature/phase-4-monitoring`, not yet committed). Next: Phase 5 (incidents, alerts, audit).
+**Last updated:** 2026-12-15 (Phase 4)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
 
@@ -11,8 +11,8 @@
 |---|---|---|
 | 1 | Project setup | ✅ Complete (2026-12-15) |
 | 2 | Database schema + authentication | ✅ Complete (2026-12-15), merged to develop (PR #2) |
-| 3 | Service management | ✅ Complete (2026-12-15) |
-| 4 | Monitoring engine | ⏳ Not started |
+| 3 | Service management | ✅ Complete (2026-12-15), merged to develop (PR #3) |
+| 4 | Monitoring engine | ✅ Complete (2026-12-15) |
 | 5 | Incidents, alerts, audit | ⏳ Not started |
 | 6 | Analytics and reports | ⏳ Not started |
 | 7 | Testing, Docker, CI, deployment readiness | ⏳ Not started |
@@ -138,10 +138,43 @@ frontend: npm i react-router-dom axios recharts
 - Registration now records `lastLoginAt` (it signs the user in).
 - Users table uses fixed column widths.
 
+## Phase 4 — Monitoring engine
+
+### Implemented
+- **Migration `MonitoringEngine`:** `services.consecutive_failures`, `consecutive_successes`, `next_check_at`, `lease_owner`, `lease_until`, plus index `(monitoring_enabled, next_check_at)`. Fully reversible.
+- **`MonitoringService`:** 10 s tick through `SchedulerRegistry`; atomic DB-lease claims (no overlap within a process or across instances; expired leases are reclaimed); concurrency-limited checks; conditional result writes (lease still held and URL unchanged); per-check error isolation; health-transition logging; in-memory run status.
+- **`HttpProbe`:** SSRF re-check at check time, socket pinned to the vetted IP, manual redirect following with every hop re-checked, header-only reads, one deadline, readable error messages.
+- **`health-rules.ts`:** UP / DEGRADED / DOWN classification and streak-based transitions (failure threshold 3, recovery threshold 2, degraded above 2000 ms), all configurable.
+- **`RetentionService`:** hourly batched deletion of old health checks and stale refresh tokens.
+- **API:** `GET /services/:id/health-checks` (paginated, result filter), `…/summary?hours=` (uptime, average, p95), `…/series?hours=` (about 48 buckets, gaps kept), `POST /services/:id/check` (admin, throttled), `GET /monitoring/status`. The services list now includes `recentResults` (last 30, via `ROW_NUMBER()`). Resuming monitoring or changing the URL makes a service due immediately and resets its streaks.
+- **13 new settings** (`MONITOR_*`, `HEALTH_CHECK_RETENTION_DAYS`), validated at startup.
+- **Seed:** 24 h of synthetic history for never-checked seed services (statuses derived with the real rules); `SEED_HISTORY=false` skips it.
+- **Frontend:** heartbeat strip (height + color), live list (30 s polling while visible), service history (summary, Recharts response-time chart with failure shading, slow threshold, tooltip; check log with filter and pagination), Check now, monitoring-engine panel on System status. Amber re-tuned after palette validation (ADR-011).
+
+### Verification results
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 99/99 (16 health-rule cases; 10 probe tests against a real local HTTP server: pinned IP, timeout, refused connection, redirects, redirect to internal refused, endless body) |
+| Backend e2e | ✅ 83/83 (15 new: due-only claiming, single shared run, **two instances at once → each service checked exactly once** (6/6 repeats), foreign and expired leases, error isolation, URL-changed discard, a full status sequence, resume or URL reset, Check now RBAC/409/404, history, summary math, series buckets, `recentResults`, retention) |
+| Frontend tests | ✅ 75/75 |
+| Lint / typecheck / build / schema drift | ✅ clean (Vite warns about chunk size because of Recharts; acceptable for now) |
+| **Live run on real network** (the user's `start:dev`) | ✅ echo-failing went DEGRADED → UNHEALTHY after 3 × 503; echo-slow DEGRADED (3.9 s); others HEALTHY; one check per service every 60 s; no stuck leases |
+| Browser review (Chrome) | ✅ list heartbeats, failing-service chart shading, degraded chart, check log, engine panel; no console errors |
+
+### Bugs found and fixed
+- Resuming monitoring didn't make the service due at once: the reset ran before the toggle was recorded (e2e test).
+- Chart: the newest bucket had zero width (axis ended at its start), so current failures weren't shaded → the domain now extends one bucket.
+- Chart: no tooltip for failure-only buckets (`filterNull`), and lone points were invisible → isolated-point dots.
+- Every historical failure in the check log pulsed → pulse limited to the current status.
+- The status panel was overwritten by empty ticks → keeps the last run that checked something, plus a separate last-tick time.
+- Palette validation: amber vs red ΔE 2.5 for deuteranopes → `#b07d00` for marks, `#8a6200` for text.
+- (Dev-process note) A diagnostic script read MySQL DATETIMEs as local time and showed times 5½ h off. The app itself uses `timezone: 'Z'` and `UTC_TIMESTAMP()` throughout.
+
 ## Known issues
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Phase 4: monitoring engine.** Scheduled checks with `@nestjs/schedule`, configurable interval, timeout and thresholds, concurrency limit, no overlapping runs (DB-backed lease for multiple instances), SSRF re-check before every request, a pinned IP and redirect re-validation, health status transitions, `health_checks` history and a retention job, expired refresh-token cleanup, health-check history on the service page.
-- Phase 7: production admin bootstrap command; shared throttler storage (Redis); `trust proxy` behind a load balancer; Playwright browser tests in CI.
-- Git: Phase 3 work and the two Phase 2 follow-ups are uncommitted on `feature/phase-3-services`. Commit only when the user asks, with no AI co-author lines.
+- **Phase 5:** incidents opened automatically when a service becomes UNHEALTHY (the transition point is in `MonitoringService.checkAndRecord`), duplicate prevention through `uq_incidents_active_service`, alerts with acknowledgement, recovery recorded automatically (`recovered_at`) versus manual resolution, investigation notes, incident timeline from `audit_logs`, incident and alert pages.
+- Phase 6: dashboard and reports. Code-split Recharts.
+- Phase 7: production admin bootstrap command; shared throttler storage (Redis); `trust proxy`; Playwright browser tests in CI.
+- Git: Phase 4 work is uncommitted on `feature/phase-4-monitoring`. Commit only when the user asks, with no AI co-author lines.

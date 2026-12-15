@@ -88,7 +88,7 @@ a:hover { text-decoration-color: var(--ink); }
 .status { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .status__label { font-weight: 600; }
 .status--unhealthy .status__label { color: var(--fail); }
-.status--degraded .status__label { color: var(--warn); }
+.status--degraded .status__label { color: var(--warn-text); }
 
 /* Environment is not a state, so it gets no color: production is set heavier. */
 .env { font-size: var(--text-sm); white-space: nowrap; color: var(--graphite); }
@@ -220,3 +220,27 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-1); padding
   .page { padding: var(--space-5) var(--space-4); }
   .page__header { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- Phase 4: live monitoring ---------- */
+.heartbeat { display: block; margin-bottom: 5px; }
+.hb--up { fill: var(--ok); }
+.hb--degraded { fill: var(--warn); }
+.hb--down { fill: var(--fail); }
+.hb--empty { fill: var(--rule); opacity: 0.7; }
+.section__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.section__head h2 { margin-bottom: 0; }
+.section__head--sub { margin-top: var(--space-6); margin-bottom: var(--space-3); }
+.facts--compact { margin-bottom: var(--space-5); }
+.alert--info { background: var(--surface); border-color: var(--ink); color: var(--ink); }
+.chart { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-4) var(--space-3) var(--space-2) 0; }
+.chart__plot { height: 260px; }
+.chart__legend { display: flex; gap: var(--space-5); flex-wrap: wrap; padding: 0 0 var(--space-3) var(--space-4); font-size: var(--text-sm); color: var(--graphite); }
+.chart__key { display: inline-flex; align-items: center; gap: 6px; }
+.chart__key::before { content: ''; display: inline-block; }
+.chart__key--line::before { width: 16px; height: 2px; background: var(--ink); }
+.chart__key--fail::before { width: 12px; height: 12px; background: color-mix(in srgb, var(--fail) 14%, transparent); border: 1px solid color-mix(in srgb, var(--fail) 40%, transparent); }
+.chart__key--threshold::before { width: 16px; border-top: 2px dashed var(--warn); }
+.chart-tip { background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); }
+.chart-tip__time { font-weight: 650; margin-bottom: 2px; }
+.engine { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-5); margin-top: var(--space-6); }
+.engine h2 { margin-bottom: var(--space-4); }
