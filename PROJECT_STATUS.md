@@ -265,7 +265,7 @@ Target (user decision): free hosting on **Vercel + Render + TiDB Cloud Starter**
 | Safety checks of CLI scripts | ✅ create-admin (bad email, weak password) and seed:demo (no --confirm, demo not read-only) refuse before touching the database |
 | Migration CLI without .env or JWT secret | ✅ |
 | `ci.yml`, `render.yaml`, `vercel.json` | ✅ parse |
-| TiDB itself | ⏳ run DEPLOYMENT.md step 2 once the cluster exists |
+| TiDB itself (v8.5.3, TLS 1.3) | ✅ migrations OK (generated columns, unique indexes, foreign keys); e2e 116/117 → locking-read fix (ADR-017) → race test 3/3 on TiDB, 117/117 on MySQL |
 
 ### Found and fixed while writing the guide
 - A local `DB_SOCKET_PATH` from `.env` would have silently overridden the TiDB host → the guide sets it to empty explicitly.
@@ -275,7 +275,7 @@ Target (user decision): free hosting on **Vercel + Render + TiDB Cloud Starter**
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Deploy** following DEPLOYMENT.md (the user creates the TiDB, Render and Vercel accounts), including step 2 (e2e against TiDB). Then put the live URL in the README.
+- **Deploy:** TiDB done (schema migrated, admin created by the user, demo account + services seeded). Next: Render (step 4), then vercel.json + Vercel (step 5). Then the live URL in the README.
 - Make the GitHub repo **public** for the portfolio (the CI badge and screenshots render only for public repos). The user decides.
 - Portfolio website (a separate project) linking to this demo.
 - Git: Phase 7 is uncommitted on `feature/phase-7-deploy`. Commit only when the user asks, with no AI co-author lines.
