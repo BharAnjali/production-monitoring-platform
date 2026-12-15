@@ -5,6 +5,7 @@ import { getErrorMessage } from '../api/client'
 import { monitoringApi } from '../api/healthChecks'
 import { EnvTag } from '../components/EnvTag'
 import { Severity } from '../components/IncidentBits'
+import { StatusBanner } from '../components/StatusBanner'
 import { StatusGlyph } from '../components/StatusGlyph'
 import { usePolling } from '../hooks/usePolling'
 import { formatDuration, formatMs } from '../utils/format'
@@ -66,6 +67,7 @@ export function DashboardPage() {
 
       {o && (
         <>
+          <StatusBanner overview={o} />
           <section aria-labelledby="now-h">
             <h2 id="now-h" className="dash__heading">Right now</h2>
             <div className="tiles">

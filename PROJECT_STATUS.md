@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 6 complete ✅ (on branch `feature/phase-6-analytics`, stacked on `feature/phase-5-incidents`; not yet committed). Next: Phase 7 (testing, Docker, CI, deployment readiness).
+**Current phase:** Phase 6 complete and merged; brand/UI polish done on `feature/ui-brand-polish` (not yet committed). Next: Phase 7 (testing, Docker, CI, deployment readiness).
 **Last updated:** 2026-12-15 (Phase 6)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
@@ -13,8 +13,8 @@
 | 2 | Database schema + authentication | ✅ Complete (2026-12-15), merged to develop (PR #2) |
 | 3 | Service management | ✅ Complete (2026-12-15), merged to develop (PR #3) |
 | 4 | Monitoring engine | ✅ Complete (2026-12-15), merged to develop (PR #4) |
-| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15), committed and pushed (PR into develop pending) |
-| 6 | Analytics and reports | ✅ Complete (2026-12-15) |
+| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15), merged to develop |
+| 6 | Analytics and reports | ✅ Complete (2026-12-15), merged to develop (PR #6) |
 | 7 | Testing, Docker, CI, deployment readiness | ⏳ Not started |
 
 ## Phase 1 — Project setup
@@ -220,11 +220,34 @@ frontend: npm i react-router-dom axios recharts
 - Test fixtures mixed millisecond offsets with whole-second columns, so durations came out 1 s short. Fixed by anchoring fixtures to one whole-second "now" (precision difference documented in ADR-014).
 - (Visible, not a code bug) Dev incident #1 predates ADR-013, so the dashboard shows a negative time to acknowledge and the report a negative duration for it. Clean data computes correctly (e2e).
 
+## UI and brand polish (between Phases 6 and 7)
+
+### Implemented
+- Logo mark + wordmark (`Logo`, `LogoMark`), new favicon (replaces Vite default), `theme-color` and description meta, `docs/brand/logo-mark.svg`.
+- Sidebar: grouped navigation (Monitor / Respond / Analyze / Admin), custom line icons (`Icon`), active edge bar, initials avatar, icon sign-out.
+- Sign-in / register: split layout with brand panel (headline, status-shape legend; no data), mobile fallback with logo.
+- Dashboard: `StatusBanner` hero (worst state first, real data, link to incidents).
+- Old shell/auth CSS removed (not overridden); mobile rules consolidated.
+- See ADR-015.
+
+### Verification
+| Check | Result |
+|---|---|
+| Frontend tests | ✅ 115/115 (4 new StatusBanner cases) |
+| Lint / build | ✅ clean |
+| Browser (desktop + 390 px frames) | ✅ dashboard, sign-in, register, incident detail; no console errors |
+
+- Dev database reset (user-approved) with the new guarded `npm run db:reset -- --confirm <db>`: refuses production and needs the exact name. Verified afterwards: 0 rows with future timestamps, and the live engine re-opened the echo-failing incident with a correct `created_at`.
+- README screenshots (`docs/screenshots/`) taken from the clean data.
+- Response-time chart: the axis now fits the data; the "slow" line is drawn only when the data comes within 50% of it (fast services were flattened against the bottom).
+
+### Issues found and fixed
+- The Vite dev server served a stale stylesheet (watcher missed the rewrite) → `touch` forced a reload; documented in ADR-015.
+- Sign-in copy wrapped too narrowly, cramped card heading, banner icon wrapping on mobile → fixed after screenshots.
+
 ## Known issues
-- **Dev data created before ADR-013** (users, services, incident #1, audit rows) still has `created_at`/`updated_at` 5½ h in the future. New rows are correct. Fix by reseeding the dev database (user's choice). **Now visible** on the dashboard (negative time to acknowledge) and in reports (negative duration) for incident #1.
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
 - **Phase 7:** complete the test matrix (anything missing from §9/§14-J), Playwright browser tests, Dockerfiles + docker-compose (MySQL in UTC, migrations as a release step), GitHub Actions CI (lint, typecheck, unit, e2e with a MySQL service, build), production admin bootstrap command, Redis-backed throttling note, `trust proxy`, deployment guide.
-- Dev data: reseed to remove the pre-ADR-013 timestamps (user's decision).
-- Git: Phase 6 is uncommitted on `feature/phase-6-analytics` (branched from the unmerged Phase 5 branch). Merge Phase 5 first, then Phase 6. Commit only when the user asks, with no AI co-author lines.
+- Git: the UI polish is uncommitted on `feature/ui-brand-polish`. Commit only when the user asks, with no AI co-author lines.

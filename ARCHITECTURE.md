@@ -208,3 +208,11 @@ Rows created before this fix keep their shifted values. On a development machine
   - the failures table is the table view.
 - **Bundle:** chart components are lazy-loaded (`React.lazy`), so Recharts (~113 kB gzipped) loads only when a chart is shown. The Vite chunk-size warning is gone.
 - **Precision note:** `resolved_at`, `recovered_at` and `acknowledged_at` are `DATETIME` (whole seconds) while `created_at` is `DATETIME(6)`, so durations can be under-reported by less than 1 s.
+
+### ADR-015: Brand and shell
+- **Logo** (`LogoMark`, `public/favicon.svg`, `docs/brand/logo-mark.svg`): the product's three status shapes (healthy circle, degraded diamond, unhealthy triangle) rise diagonally inside an ink tile, a signal escalating. It is monochrome on purpose, because color in this product only ever means a service's state. The wordmark reads "Production Monitoring / Incident intelligence". It replaced Vite's default purple favicon.
+- **Navigation** is grouped by the reader's job (Monitor, Respond, Analyze, Admin) with custom 18 px line icons of equal weight. The active item gets an ink edge bar. The user block has an initials avatar and an icon-only sign-out button with an accessible label.
+- **Sign-in** is a split screen: an ink brand panel with a plain headline and the **status legend**, so users learn the visual language before the first dashboard, next to the form. There are no numbers on this screen, because nothing there is live data. Below 900 px the panel is hidden and the logo sits above the form.
+- **Dashboard hero:** `StatusBanner` sums up the worst current state in one sentence from the overview API (ok / warn / fail), with "View incidents" when incidents are active. It is the most characteristic element of a monitoring product.
+- **Mobile:** the sidebar becomes a sticky top bar (logo mark, scrollable icon nav, avatar actions). Banners, tiles and timelines stack.
+- **Dev note:** after large stylesheet rewrites the Vite dev server once kept serving a stale `index.css` (its watcher missed the change; production builds were unaffected). `touch src/index.css` forces a reload.

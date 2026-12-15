@@ -26,7 +26,8 @@
     "migration:revert": "npm run build && npm run typeorm -- migration:revert",
     "migration:show": "npm run build && npm run typeorm -- migration:show",
     "db:check": "node --env-file=.env scripts/db-check.mjs",
-    "seed": "npm run build && node --env-file=.env dist/database/seeds/seed.js"
+    "seed": "npm run build && node --env-file=.env dist/database/seeds/seed.js",
+    "db:reset": "node --env-file=.env scripts/db-reset.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

@@ -39,6 +39,7 @@ export function LoginPage() {
   return (
     <form onSubmit={onSubmit} noValidate>
       <h1 className="auth__title">Sign in</h1>
+      <p className="muted auth__subtitle">Use the account your admin created for you.</p>
       {submitError && (
         <p role="alert" className="alert alert--error">
           {submitError}
