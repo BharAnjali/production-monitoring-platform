@@ -11,6 +11,8 @@ import { EnvironmentVariables, validateEnv } from './config/env.validation.js';
 import { buildTypeOrmOptions } from './database/typeorm.options.js';
 import { UrlSafetyModule } from './common/url-safety/url-safety.module.js';
 import { AlertsModule } from './alerts/alerts.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { HealthChecksModule } from './health-checks/health-checks.module.js';
 import { IncidentsModule } from './incidents/incidents.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -66,6 +68,8 @@ import { UsersModule } from './users/users.module.js';
     HealthChecksModule,
     IncidentsModule,
     AlertsModule,
+    AnalyticsModule,
+    ReportsModule,
   ],
   providers: [
     // Global guards run in this order: rate limit -> who are you -> are you allowed.

@@ -2,7 +2,7 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 5 (incidents and alerts) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 6 (dashboard and reports) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
@@ -72,7 +72,7 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 
 | URL | Purpose |
 |---|---|
-| http://localhost:5173 | Web app |
+| http://localhost:5173 | Web app (opens on the dashboard) |
 | http://localhost:3000/health | Liveness probe |
 | http://localhost:3000/ready | Readiness probe (checks MySQL) |
 | http://localhost:3000/docs | Swagger / OpenAPI documentation |
@@ -134,6 +134,16 @@ When a service becomes unhealthy, an incident and an alert open automatically. T
 - **Resolve** the incident, with a note.
 
 If a service recovers before anyone has touched its incident, the incident closes itself (`INCIDENT_AUTO_RESOLVE`). While someone is investigating, recovery is only recorded and the person decides. Each incident has a full timeline. See [ADR-012](ARCHITECTURE.md#adr-012-incident-lifecycle).
+
+## Dashboard and reports
+
+The **dashboard** (home page) shows:
+- what's wrong right now: services by health and active incidents;
+- the last 24 hours or 7 days: uptime, average response time, incidents, and mean time to acknowledge and to resolve;
+- incidents per day for 14 days, in your time zone;
+- the slowest services and failures by service.
+
+**Reports:** incident summary, service health, response times (including p95) and severity, for today, yesterday, the last 7 or 30 days, or a custom range. Preview in the browser, or download as CSV. CSV cells are protected against spreadsheet formula injection. See [ADR-014](ARCHITECTURE.md#adr-014-analytics-reports-and-csv).
 
 ## API examples
 

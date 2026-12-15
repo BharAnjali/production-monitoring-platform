@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 5 complete ✅ (on branch `feature/phase-5-incidents`, not yet committed). Next: Phase 6 (analytics and reports).
-**Last updated:** 2026-12-15 (Phase 5)
+**Current phase:** Phase 6 complete ✅ (on branch `feature/phase-6-analytics`, stacked on `feature/phase-5-incidents`; not yet committed). Next: Phase 7 (testing, Docker, CI, deployment readiness).
+**Last updated:** 2026-12-15 (Phase 6)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
 
@@ -13,8 +13,8 @@
 | 2 | Database schema + authentication | ✅ Complete (2026-12-15), merged to develop (PR #2) |
 | 3 | Service management | ✅ Complete (2026-12-15), merged to develop (PR #3) |
 | 4 | Monitoring engine | ✅ Complete (2026-12-15), merged to develop (PR #4) |
-| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15) |
-| 6 | Analytics and reports | ⏳ Not started |
+| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15), committed and pushed (PR into develop pending) |
+| 6 | Analytics and reports | ✅ Complete (2026-12-15) |
 | 7 | Testing, Docker, CI, deployment readiness | ⏳ Not started |
 
 ## Phase 1 — Project setup
@@ -199,11 +199,32 @@ frontend: npm i react-router-dom axios recharts
 - Nav badges stayed stale after acknowledging → instant refresh event.
 - A selected segmented tab looked unselected on hover (CSS specificity).
 
+## Phase 6 — Analytics and reports
+
+### Implemented
+- **`AnalyticsModule`:** `GET /analytics/overview?hours=` (services by health and paused, checks and uptime and average response, active incidents by severity, opened/resolved, MTTA, MTTR), `GET /analytics/services?hours=` (per service, most failures first), `GET /analytics/incident-trend?days=&tzOffsetMinutes=` (per viewer-local day and severity, gap days included).
+- **`ReportsModule`:** `GET /reports/:type?from&to&format=json|csv` for `incident-summary`, `service-health`, `response-times` (p95 via `CUME_DIST`), `incident-severity`. `[from, to)` with offset, at most 92 days, throttled 30/min. CSV with safe quoting, BOM, formula-injection guard, attachment headers.
+- **Frontend:** Dashboard as home (stat tiles linked to their pages, 24 h / 7 d window, 60 s refresh, per-panel loading/empty/error states), lazy-loaded charts (incident trend: stacked bars with the validated ordinal ramp; slowest services: ranked bars with threshold), failures table; Reports page (4 report types, Today / Yesterday / 7 / 30 days / custom in local calendar, summary + preview table, CSV download through the authenticated client). Nav gains Dashboard (first) and Reports.
+- **Bundle split:** Recharts moved out of the main chunk; the Vite warning is gone.
+
+### Verification results
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 124/124 (11 CSV: quoting, BOM, CRLF, formula injection, numbers, dates) |
+| Backend e2e | ✅ 109/109 (10 new, all against hand-computed fixtures: overview, per-service stats, trend days, **time-zone day boundary (UTC vs IST)**, 4 report types, CSV headers/escaping/injection, window validation) |
+| Frontend tests | ✅ 111/111 (dashboard, reports incl. local-day ranges and CSV download, format helpers) |
+| Lint / typecheck / build | ✅ clean; no chunk warning |
+| Browser review (live data) | ✅ dashboard tiles/charts/table, reports preview (incident summary, response times with real p95); no console errors |
+
+### Bugs found and fixed
+- Test fixtures mixed millisecond offsets with whole-second columns, so durations came out 1 s short. Fixed by anchoring fixtures to one whole-second "now" (precision difference documented in ADR-014).
+- (Visible, not a code bug) Dev incident #1 predates ADR-013, so the dashboard shows a negative time to acknowledge and the report a negative duration for it. Clean data computes correctly (e2e).
+
 ## Known issues
-- **Dev data created before ADR-013** (users, services, incident #1, audit rows) still has `created_at`/`updated_at` 5½ h in the future. New rows are correct. Fix by reseeding the dev database (user's choice).
+- **Dev data created before ADR-013** (users, services, incident #1, audit rows) still has `created_at`/`updated_at` 5½ h in the future. New rows are correct. Fix by reseeding the dev database (user's choice). **Now visible** on the dashboard (negative time to acknowledge) and in reports (negative duration) for incident #1.
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Phase 6:** dashboard (counts, health split, average response time, incidents by severity, incident trend, per-service failure stats; MySQL aggregation only; loading, empty and error states), reports (daily and weekly incident summaries, service health, response time, severity) with CSV export. Code-split Recharts.
-- Phase 7: production admin bootstrap command; Redis throttler storage; `trust proxy`; Playwright tests in CI; Docker (MySQL container in UTC).
-- Git: Phase 5 work is uncommitted on `feature/phase-5-incidents`. Commit only when the user asks, with no AI co-author lines.
+- **Phase 7:** complete the test matrix (anything missing from §9/§14-J), Playwright browser tests, Dockerfiles + docker-compose (MySQL in UTC, migrations as a release step), GitHub Actions CI (lint, typecheck, unit, e2e with a MySQL service, build), production admin bootstrap command, Redis-backed throttling note, `trust proxy`, deployment guide.
+- Dev data: reseed to remove the pre-ADR-013 timestamps (user's decision).
+- Git: Phase 6 is uncommitted on `feature/phase-6-analytics` (branched from the unmerged Phase 5 branch). Merge Phase 5 first, then Phase 6. Commit only when the user asks, with no AI co-author lines.

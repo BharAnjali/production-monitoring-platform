@@ -27,7 +27,7 @@ describe('HealthHistory', () => {
     expect(screen.getByText('775 ms')).toBeInTheDocument()
     expect(within(screen.getByText('95th percentile').closest('div')).getByText('2.5 s')).toBeInTheDocument()
     expect(screen.getByText('1 of 5')).toBeInTheDocument()
-    expect(screen.getByTestId('chart')).toHaveAttribute('data-degraded', '2000')
+    expect(await screen.findByTestId('chart')).toHaveAttribute('data-degraded', '2000') // lazy-loaded
   })
 
   it('lists checks with up/slow/down wording', async () => {

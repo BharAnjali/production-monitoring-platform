@@ -51,7 +51,7 @@ The NestJS 12 scaffold included `@nestjs/observe` (a hosted telemetry SaaS) and 
 | ServicesModule, UrlSafetyModule | Monitored service CRUD, search, filters, stats, soft delete, SSRF-safe URL validation | 3 ✅ |
 | MonitoringModule, HealthChecksModule | Scheduled checks, DB leases, thresholds, history, summary and series, retention | 4 ✅ |
 | IncidentsModule, AlertsModule, AuditLogsModule | Detection, deduplication, lifecycle, notes, timeline, acknowledgement | 5 ✅ |
-| AnalyticsModule, ReportsModule | Aggregations, dashboard, CSV reports | 6 |
+| AnalyticsModule, ReportsModule | Aggregations, dashboard, reports, CSV export | 6 ✅ |
 
 
 ## Data model (Phase 2)
@@ -190,3 +190,21 @@ Found during the Phase 5 browser review: a new incident showed "opened in 5 hour
 Fix: `utcMysqlDriver` (passed as TypeORM's `driver` option) runs `SET time_zone = '+00:00'` on every pooled connection the moment it is created, before any query. The app is now correct whatever the server's zone is, without changing global MySQL settings that other applications share. Regression tests assert the session zone is UTC and that DB-defaulted timestamps equal "now".
 
 Rows created before this fix keep their shifted values. On a development machine, reseed (see the README).
+
+### ADR-014: Analytics, reports and CSV
+- **Only live aggregation:** every dashboard and report figure is a SQL aggregate over `services`, `health_checks`, `incidents` and `alerts`. Nothing is hardcoded, cached or pre-computed, and deleted services are excluded. The e2e tests check every number against hand-computed fixtures.
+- **Definitions:**
+  - **uptime** = (up + slow) / all checks;
+  - **average response** = successful checks only (a 503 in 30 ms isn't "fast");
+  - **MTTA** = alert acknowledged − incident opened;
+  - **MTTR** = resolved − opened, over incidents resolved or acknowledged within the window;
+  - **p95** = smallest value with `CUME_DIST() ≥ 0.95` per service (MySQL 8 window function).
+- **The reader's calendar, UTC storage:** the dashboard sends `tzOffsetMinutes` (from `getTimezoneOffset`), and incidents are bucketed with `DATE(created_at + INTERVAL offset MINUTE)`. Reports take `[from, to)` as ISO-8601 **with offset** (`2026-12-15T00:00:00+05:30`), so "Yesterday" means the reader's yesterday. Limitation: a fixed offset ignores a DST change inside the window. Windows are capped at 92 days, and report endpoints are throttled to 30/min.
+- **CSV** (`reports/csv.ts`): RFC 4180 quoting, CRLF, a UTF-8 BOM for Excel, ISO-8601 UTC timestamps. **Formula injection** is neutralised: cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading apostrophe, because service names and titles are user-provided. Numbers stay numeric. Sent with `Content-Disposition: attachment` and `Cache-Control: no-store`; the frontend downloads it through the authenticated Axios client as a blob.
+- **Charts** (dataviz guidance):
+  - headline numbers are **stat tiles**, not charts;
+  - the incident trend is a **stacked bar** with severity on an **ordinal ink ramp** (`--sev-low … --sev-critical`, validated: monotone lightness, visible steps, light end ≥ 2:1). Red stays reserved for health state;
+  - slowest services are **ranked horizontal bars** in plain HTML, with the "slow" threshold marked and bars past it in the warn color;
+  - the failures table is the table view.
+- **Bundle:** chart components are lazy-loaded (`React.lazy`), so Recharts (~113 kB gzipped) loads only when a chart is shown. The Vite chunk-size warning is gone.
+- **Precision note:** `resolved_at`, `recovered_at` and `acknowledged_at` are `DATETIME` (whole seconds) while `created_at` is `DATETIME(6)`, so durations can be under-reported by less than 1 s.

@@ -989,6 +989,222 @@
           }
         }
       ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Overview (24 h)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/overview?hours=24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            },
+            "description": "Services by health, uptime, average response, active incidents by severity, opened/resolved, MTTA and MTTR."
+          }
+        },
+        {
+          "name": "Per-service stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/services?hours=24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            },
+            "description": "Checks, failures, slow, uptime, response time; most failures first."
+          }
+        },
+        {
+          "name": "Incident trend (IST)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/incident-trend?days=14&tzOffsetMinutes=330",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "incident-trend"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "14"
+                },
+                {
+                  "key": "tzOffsetMinutes",
+                  "value": "330"
+                }
+              ]
+            },
+            "description": "Incidents opened per day by severity, in the viewer time zone (offset in minutes)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Incident summary (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/incident-summary?from=2026-12-09T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "incident-summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-09T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                }
+              ]
+            },
+            "description": "[from, to) as ISO-8601 with offset; at most 92 days. Types: incident-summary, service-health, response-times, incident-severity."
+          }
+        },
+        {
+          "name": "Service health (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/service-health?from=2026-12-09T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30&format=csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "service-health"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-09T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                },
+                {
+                  "key": "format",
+                  "value": "csv"
+                }
+              ]
+            },
+            "description": "Downloads a CSV (UTF-8 with BOM, CRLF). Cells starting with = + - @ are neutralised against formula injection."
+          }
+        },
+        {
+          "name": "Response times (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/response-times?from=2026-12-15T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "response-times"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-15T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                }
+              ]
+            },
+            "description": "Min, average, p95 (CUME_DIST window function) and max per service."
+          }
+        },
+        {
+          "name": "Severity (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/incident-severity?from=2026-11-16T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "incident-severity"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-16T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                }
+              ]
+            },
+            "description": "Opened, resolved, auto-resolved, MTTA and MTTR per severity."
+          }
+        }
+      ]
     }
   ]
 }

@@ -64,16 +64,14 @@ export class AlertsService {
    */
   async acknowledge(id: number, actor: Actor) {
     await this.dataSource.transaction(async (manager) => {
-      const res = await manager
-        .getRepository(Alert)
-        .update(
-          { id, status: AlertStatus.Active },
-          {
-            status: AlertStatus.Acknowledged,
-            acknowledgedAt: new Date(),
-            acknowledgedById: actor.id,
-          },
-        );
+      const res = await manager.getRepository(Alert).update(
+        { id, status: AlertStatus.Active },
+        {
+          status: AlertStatus.Acknowledged,
+          acknowledgedAt: new Date(),
+          acknowledgedById: actor.id,
+        },
+      );
       const alert = await manager
         .getRepository(Alert)
         .findOne({ where: { id }, relations: { acknowledgedBy: true } });

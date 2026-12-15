@@ -5,11 +5,13 @@ import { usePolling } from '../hooks/usePolling'
 import { BrandMark } from '../components/BrandMark'
 import { useAuth } from '../hooks/useAuth'
 
-// Only pages that exist are listed; Phase 6 adds Dashboard and Reports.
+// Every page of the app, in the order an on-call engineer needs them.
 const NAV = [
+  { to: '/dashboard', label: 'Dashboard' },
   { to: '/services', label: 'Services' },
   { to: '/incidents', label: 'Incidents', badge: 'incidents' },
   { to: '/alerts', label: 'Alerts', badge: 'alerts' },
+  { to: '/reports', label: 'Reports' },
   { to: '/status', label: 'System status' },
   { to: '/users', label: 'Users', roles: ['ADMIN'] },
 ]
