@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 1 complete ✅. Next: Phase 2 (database schema + authentication), not started.
-**Last updated:** 2026-12-15
+**Current phase:** Phase 2 complete ✅ (on branch `feature/phase-2-auth`, not yet committed). Next: Phase 3 (service management).
+**Last updated:** 2026-12-15 (Phase 2)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
 
@@ -10,7 +10,7 @@
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project setup | ✅ Complete (2026-12-15) |
-| 2 | Database schema + authentication | ⏳ Not started |
+| 2 | Database schema + authentication | ✅ Complete (2026-12-15) |
 | 3 | Service management | ⏳ Not started |
 | 4 | Monitoring engine | ⏳ Not started |
 | 5 | Incidents, alerts, audit | ⏳ Not started |
@@ -69,10 +69,50 @@ frontend: npm i react-router-dom axios recharts
 - `validateEnv` crashed outside Nest (tests, CLI) with `Reflect.getMetadata is not a function` → import `reflect-metadata` in that file.
 - Status page reported the backend as down when `/ready` answered 503 (backend up, DB down) → backend is "up" whenever it returns its own JSON body.
 
+## Phase 2 — Database schema and authentication
+
+### Implemented
+- **Schema:** 8 tables (`users`, `refresh_tokens`, `services`, `health_checks`, `incidents`, `alerts`, `incident_notes`, `audit_logs`) in migration `1797315236837-InitialSchema`, documented with diagrams in ARCHITECTURE.md.
+  - Uniqueness enforced by MySQL: email; service name per environment (live services only, via a generated column); one unresolved incident per service (generated column + UNIQUE); one alert per incident.
+  - Explicit FK actions (RESTRICT for history, SET NULL for authors, CASCADE for tokens and checks), indexes for every planned filter, UTC, snake_case naming strategy.
+  - Entities exist for all tables; modules for services, incidents and alerts arrive in later phases.
+- **Auth (backend):** register (flag-gated, always DEVELOPER), login, refresh (rotation + theft detection + 30 s grace), logout, `/auth/me`; JWT in HttpOnly SameSite=Strict cookies plus optional Bearer; timing-safe login; bcrypt cost 12; password policy 10–72 characters with a letter and a digit.
+- **Authorization:** global `JwtAuthGuard` (user reloaded every request) + `RolesGuard` with `@Public()` / `@Roles()`.
+- **Users admin API** (ADMIN): list (pagination, search, role/status filters), get, create with role, update name/role/status. Can't change yourself; last active admin protected with ordered row locks; deactivation revokes sessions.
+- **Audit log** (base): registrations, logins, logouts, role and status changes, token-reuse detection.
+- **Cross-cutting:** global exception filter (one error shape; duplicate → 409, lock conflict → 409, unknown → generic 500 logged), throttling (global 100/min, auth 5/min), cookie-parser, Swagger cookie and bearer auth, `configureApp()` shared by `main.ts` and the e2e tests.
+- **Seed:** `npm run seed` creates admin@pmp.local, dev@pmp.local, oncall@pmp.local (password = `SEED_DEFAULT_PASSWORD` in `.env`); refuses production; idempotent.
+- **Frontend:** AuthProvider (session check on load, `auth:session-expired` event), Axios 401 → single-flight refresh → replay, `ProtectedRoute` / `RoleRoute` / `GuestOnlyRoute`, sidebar `AppLayout`, Login, Register, Users admin page (search, filters, pagination, create, role change, deactivate with confirmation), 403 and 404 pages, responsive styles.
+- **Postman:** `docs/postman/production-monitoring.postman_collection.json`.
+
+### Verification results
+| Check | Result |
+|---|---|
+| Migration runs; entities vs. schema drift check | ✅ "No changes in database schema were found" |
+| Backend unit tests | ✅ 36/36 (env, guards, password, auth service, DTOs, health) |
+| Backend e2e (real MySQL test DB) | ✅ 36/36 (register, login, cookies, RBAC, refresh rotation, theft detection, admin rules, pagination, validation, 429) |
+| Concurrent admin demotion race | ✅ 8/8 repeated runs, no 500 |
+| Frontend tests | ✅ 36/36 (refresh interceptor, forms, route guards, users page) |
+| Lint / typecheck / build (both apps) | ✅ clean |
+| Full flow through the Vite proxy (curl) | ✅ login sets HttpOnly cookies, me, 403 for developer on /users, refresh, logout, admin list |
+| Passwords in logs | ✅ none |
+| Manual click-through in a browser | ⏳ not done (Chrome extension not connected) |
+
+### Bugs found and fixed
+- The generated migration hardcoded the database name in `typeorm_metadata` inserts → now read from the connection.
+- **Deadlock** when two admins demoted each other at once (500) → every admin update locks all admin rows in id order first; deadlocks or lock timeouts are mapped to 409.
+- Theft detection also fired for the victim's other devices → only flagged when live sessions were actually revoked.
+- The login response showed `lastLoginAt: null` → it now returns the just-recorded time.
+
+### Decisions
+- ADR-008 (auth design) in ARCHITECTURE.md. `@nestjs/jwt` + `bcrypt` were chosen over the new `@nestjs/authentication` 0.x package.
+- Unknown routes answer 404 before authentication (Nest routes before guards).
+
 ## Known issues
 - None.
 
 ## Pending / next
-- Phase 2: design the 7-table schema (explain relationships first), entities + first migration, registration/login, JWT in HttpOnly cookie, RBAC, rate limiting on auth routes, auth tests.
-- Before Docker (Phase 7): MySQL in a container is reached over TCP, so either enable TLS or use a dedicated app user; decide then.
-- First Git commit not made yet; nothing pushed.
+- **Phase 3:** services CRUD with SSRF-safe URL validation, search and pagination, React service pages.
+- Phase 4: retention job for old `health_checks` and expired `refresh_tokens`.
+- Phase 7: a production admin bootstrap command (seed is dev-only); shared throttler storage (Redis) for multiple instances; `trust proxy` setting behind a load balancer.
+- Git: Phase 2 work is uncommitted on `feature/phase-2-auth`. Commit only when the user asks, with no AI co-author lines.

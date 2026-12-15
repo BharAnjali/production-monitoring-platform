@@ -2,7 +2,7 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 1 (project setup) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 2 (database schema and authentication) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
@@ -34,19 +34,22 @@ production-monitoring-platform/
 
 ### 1. Database
 
-Create an empty database (the schema itself is created by migrations):
+Create two empty databases: one for development, one used only by the e2e tests (the tables are created by migrations):
 
 ```sql
 CREATE DATABASE production_monitoring CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE production_monitoring_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
 ### 2. Backend
 
 ```bash
 cd backend
-cp .env.example .env      # then set DB_USERNAME / DB_PASSWORD
+cp .env.example .env      # set DB_USERNAME / DB_PASSWORD, JWT_ACCESS_SECRET, SEED_DEFAULT_PASSWORD
 npm install
 npm run db:check          # verifies the MySQL credentials
+npm run migration:run     # creates the tables
+npm run seed              # dev users: admin@pmp.local, dev@pmp.local, oncall@pmp.local
 npm run start:dev         # http://localhost:3000
 ```
 
@@ -81,7 +84,9 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 |---|---|
 | `npm run start:dev` | Start with watch mode |
 | `npm run build` / `npm run start:prod` | Compile / run compiled build |
-| `npm test` / `npm run test:e2e` | Unit tests / end-to-end tests (needs MySQL) |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | End-to-end tests against `production_monitoring_test` (rebuilt from migrations on every run) |
+| `npm run seed` | Development users (refuses to run when `NODE_ENV=production`; safe to re-run) |
 | `npm run lint` / `npm run typecheck` | Lint / type-check |
 | `npm run db:check` | Check MySQL connectivity |
 | `npm run migration:generate -- src/database/migrations/<Name>` | Generate a migration from entity changes |
@@ -94,7 +99,21 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 | `npm test` | Component tests |
 | `npm run lint` | Lint |
 
+## Signing in
+
+Open http://localhost:5173 and sign in as `admin@pmp.local` or `dev@pmp.local`. The password is `SEED_DEFAULT_PASSWORD` in `backend/.env`. Admins see the **Users** page; developers do not, and the API refuses them (403) either way.
+
+Sessions use HttpOnly cookies: a 15-minute access token and a 7-day rotating refresh token. The app never stores tokens in `localStorage`. Details: [ARCHITECTURE.md](ARCHITECTURE.md#adr-008-authentication-design).
+
+## API examples
+
+- Swagger UI: http://localhost:3000/docs
+- Postman: import [`docs/postman/production-monitoring.postman_collection.json`](docs/postman/production-monitoring.postman_collection.json) and set the `password` variable.
+
 ## Security notes
 
 - Secrets live only in `.env` files, which are git-ignored. Commit `.env.example` only.
 - TypeORM `synchronize` is disabled; schema changes go through migrations.
+- Passwords are hashed with bcrypt (cost 12); responses never include hashes.
+- Login and registration are rate-limited; every other route has a global limit.
+- `ALLOW_REGISTRATION` must be `false` in production. Admins create accounts and assign roles.
