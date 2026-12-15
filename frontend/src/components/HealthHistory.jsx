@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/client'
 import { healthChecksApi } from '../api/healthChecks'
 import { formatDateTime, formatMs, formatRelative } from '../utils/format'
 import { Pagination } from './Pagination'
-import { ResponseTimeChart } from './ResponseTimeChart'
 import { ResultBadge } from './StatusGlyph'
+
+// Loaded on demand so Recharts is not part of the first page load.
+const ResponseTimeChart = lazy(() => import('./ResponseTimeChart').then((m) => ({ default: m.ResponseTimeChart })))
 
 const WINDOWS = [
   { hours: 24, label: 'Last 24 hours' },
@@ -97,7 +99,9 @@ export function HealthHistory({ serviceId, degradedMs, refreshKey, monitoringEna
               </div>
             </dl>
             {series && (
-              <ResponseTimeChart points={series.points} bucketSeconds={series.bucketSeconds} degradedMs={degradedMs} hours={hours} />
+              <Suspense fallback={<p className="muted">Loading chart…</p>}>
+                <ResponseTimeChart points={series.points} bucketSeconds={series.bucketSeconds} degradedMs={degradedMs} hours={hours} />
+              </Suspense>
             )}
           </>
         )

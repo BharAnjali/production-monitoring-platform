@@ -17,6 +17,7 @@ import {
   CheckResult,
   HealthCheck,
 } from '../health-checks/health-check.entity.js';
+import { IncidentAutomationService } from '../incidents/incident-automation.service.js';
 import { HealthStatus } from '../services/service.entity.js';
 import { classify, nextHealth, Thresholds } from './health-rules.js';
 import { HttpProbe } from './http-probe.js';
@@ -87,6 +88,7 @@ export class MonitoringService
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly probe: HttpProbe,
     private readonly scheduler: SchedulerRegistry,
+    private readonly incidents: IncidentAutomationService,
     config: ConfigService<EnvironmentVariables, true>,
   ) {
     this.cfg = {
@@ -330,6 +332,16 @@ export class MonitoringService
         statusCode: outcome.statusCode,
         responseTimeMs: outcome.responseTimeMs,
         errorMessage: outcome.error,
+      });
+      // Same transaction: the check result and the incident it opens or
+      // resolves are committed together, or not at all.
+      await this.incidents.onCheckRecorded(manager, {
+        serviceId: svc.id,
+        previous: svc.healthStatus,
+        next: next.status,
+        outcome,
+        checkedAt,
+        failureThreshold: this.cfg.thresholds.failureThreshold,
       });
       return true;
     });

@@ -1,5 +1,6 @@
 import type { DataSourceOptions } from 'typeorm';
 import { SnakeNamingStrategy } from './snake-naming.strategy.js';
+import { utcMysqlDriver } from './utc-mysql-driver.js';
 
 type DbEnv = {
   DB_HOST: string;
@@ -18,6 +19,7 @@ type DbEnv = {
 export function buildTypeOrmOptions(env: DbEnv): DataSourceOptions {
   return {
     type: 'mysql',
+    driver: utcMysqlDriver, // every session runs in UTC (see utc-mysql-driver.ts)
     host: env.DB_HOST,
     port: Number(env.DB_PORT),
     username: env.DB_USERNAME,

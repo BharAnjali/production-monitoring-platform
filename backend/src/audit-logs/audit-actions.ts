@@ -13,9 +13,22 @@ export enum AuditAction {
   ServiceDeleted = 'SERVICE_DELETED',
   MonitoringPaused = 'MONITORING_PAUSED',
   MonitoringResumed = 'MONITORING_RESUMED',
+  IncidentOpened = 'INCIDENT_OPENED',
+  IncidentStatusChanged = 'INCIDENT_STATUS_CHANGED',
+  IncidentSeverityChanged = 'INCIDENT_SEVERITY_CHANGED',
+  IncidentResolved = 'INCIDENT_RESOLVED',
+  IncidentAutoResolved = 'INCIDENT_AUTO_RESOLVED',
+  RecoveryDetected = 'RECOVERY_DETECTED',
+  FailureRecurred = 'FAILURE_RECURRED',
+  NoteAdded = 'NOTE_ADDED',
+  AlertCreated = 'ALERT_CREATED',
+  AlertAcknowledged = 'ALERT_ACKNOWLEDGED',
+  AlertResolved = 'ALERT_RESOLVED',
 }
 
 export enum AuditEntity {
   User = 'USER',
   Service = 'SERVICE',
+  /** Incident, its alert and its notes all log here, so one query builds the timeline. */
+  Incident = 'INCIDENT',
 }

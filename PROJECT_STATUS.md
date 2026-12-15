@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 4 complete ✅ (on branch `feature/phase-4-monitoring`, not yet committed). Next: Phase 5 (incidents, alerts, audit).
-**Last updated:** 2026-12-15 (Phase 4)
+**Current phase:** Phase 6 complete ✅ (on branch `feature/phase-6-analytics`, stacked on `feature/phase-5-incidents`; not yet committed). Next: Phase 7 (testing, Docker, CI, deployment readiness).
+**Last updated:** 2026-12-15 (Phase 6)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
 
@@ -12,9 +12,9 @@
 | 1 | Project setup | ✅ Complete (2026-12-15) |
 | 2 | Database schema + authentication | ✅ Complete (2026-12-15), merged to develop (PR #2) |
 | 3 | Service management | ✅ Complete (2026-12-15), merged to develop (PR #3) |
-| 4 | Monitoring engine | ✅ Complete (2026-12-15) |
-| 5 | Incidents, alerts, audit | ⏳ Not started |
-| 6 | Analytics and reports | ⏳ Not started |
+| 4 | Monitoring engine | ✅ Complete (2026-12-15), merged to develop (PR #4) |
+| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15), committed and pushed (PR into develop pending) |
+| 6 | Analytics and reports | ✅ Complete (2026-12-15) |
 | 7 | Testing, Docker, CI, deployment readiness | ⏳ Not started |
 
 ## Phase 1 — Project setup
@@ -170,11 +170,61 @@ frontend: npm i react-router-dom axios recharts
 - Palette validation: amber vs red ΔE 2.5 for deuteranopes → `#b07d00` for marks, `#8a6200` for text.
 - (Dev-process note) A diagnostic script read MySQL DATETIMEs as local time and showed times 5½ h off. The app itself uses `timezone: 'Z'` and `UTC_TIMESTAMP()` throughout.
 
+## Phase 5 — Incidents, alerts, audit
+
+### Implemented
+- **`incident-rules.ts`** (pure): environment-based severity, `decideAutomation` (open / failure recurred / auto-resolve / record recovery / none), manual transitions (resolved is final).
+- **`IncidentAutomationService`:** runs inside the monitor's result transaction; opens incident + alert (duplicate-safe through the unique index); records recovery or auto-resolves (`INCIDENT_AUTO_RESOLVE`, default true, OPEN incidents only); clears recovery on relapse; closes the alert; audits everything as the system.
+- **Incidents API** (any signed-in user): list (status incl. ACTIVE, severity, service, search, pagination), stats, detail, PATCH triage (status OPEN<->INVESTIGATING, severity), POST resolve (note required, resolver recorded, alert resolved, notes kept), notes, timeline (audit events + notes, actors).
+- **Alerts API:** list by status, stats, acknowledge (conditional update, 409 names the winner, moves the incident to INVESTIGATING).
+- **12 new audit actions**; every incident event is logged under entity INCIDENT for a one-query timeline.
+- **UTC sessions** (ADR-013): `utcMysqlDriver` sets `time_zone = '+00:00'` on every pooled connection; regression tests added.
+- **Frontend:** Incidents page (status tabs with real counts, severity filter, search, recovered marker), incident detail (status + severity, service link and heartbeat, acknowledge, start investigating / back to open, severity select, recovery callout, resolve form with required note, resolution summary, readable timeline, notes), Alerts page (tabs, acknowledge with lost-race handling, empty state), nav badges (30 s + instant refresh after actions), severity meter, incident status shapes.
+- **Postman:** Incidents and Alerts folders.
+
+### Verification results
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 113/113 (14 new incident-rule cases) |
+| Backend e2e | ✅ 99/99 (15 new: auto-open once, no duplicates while failing, auto-resolve with full audit trail, investigating + recovery + relapse, new incident after manual resolution, **5 concurrent automations → 1 incident** (6/6 repeats), staging severity, list/filter/stats, triage rules, resolve rules, notes after resolution, ordered timeline with unique keys, acknowledge + **simultaneous acknowledge → one winner** (6/6), alert list/stats, delete guard; plus 2 UTC regression tests) |
+| Frontend tests | ✅ 91/91 |
+| Lint / typecheck / build (both apps) | ✅ clean |
+| Live (the user's `start:dev`, real network) | ✅ echo-failing (still failing) opened incident #1, LOW severity (development) with an alert; acknowledged in the browser → INVESTIGATING, timeline updated |
+| Browser review | ✅ incidents list, detail, acknowledge, alerts tabs; no console errors |
+
+### Bugs found and fixed
+- **Time-zone bug present since Phase 2:** DB-defaulted timestamps were stored in the session zone (IST) but read as UTC, so they showed 5½ h in the future (also "Added 5:50 PM" on service pages in Phase 3, which went unnoticed then). Fixed with UTC sessions; regression tests added.
+- Timeline note ids collided with event ids (typecheck caught it).
+- Incidents list: page navigation reset to page 1; a middle-dot meta string replaced.
+- Nav badges stayed stale after acknowledging → instant refresh event.
+- A selected segmented tab looked unselected on hover (CSS specificity).
+
+## Phase 6 — Analytics and reports
+
+### Implemented
+- **`AnalyticsModule`:** `GET /analytics/overview?hours=` (services by health and paused, checks and uptime and average response, active incidents by severity, opened/resolved, MTTA, MTTR), `GET /analytics/services?hours=` (per service, most failures first), `GET /analytics/incident-trend?days=&tzOffsetMinutes=` (per viewer-local day and severity, gap days included).
+- **`ReportsModule`:** `GET /reports/:type?from&to&format=json|csv` for `incident-summary`, `service-health`, `response-times` (p95 via `CUME_DIST`), `incident-severity`. `[from, to)` with offset, at most 92 days, throttled 30/min. CSV with safe quoting, BOM, formula-injection guard, attachment headers.
+- **Frontend:** Dashboard as home (stat tiles linked to their pages, 24 h / 7 d window, 60 s refresh, per-panel loading/empty/error states), lazy-loaded charts (incident trend: stacked bars with the validated ordinal ramp; slowest services: ranked bars with threshold), failures table; Reports page (4 report types, Today / Yesterday / 7 / 30 days / custom in local calendar, summary + preview table, CSV download through the authenticated client). Nav gains Dashboard (first) and Reports.
+- **Bundle split:** Recharts moved out of the main chunk; the Vite warning is gone.
+
+### Verification results
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 124/124 (11 CSV: quoting, BOM, CRLF, formula injection, numbers, dates) |
+| Backend e2e | ✅ 109/109 (10 new, all against hand-computed fixtures: overview, per-service stats, trend days, **time-zone day boundary (UTC vs IST)**, 4 report types, CSV headers/escaping/injection, window validation) |
+| Frontend tests | ✅ 111/111 (dashboard, reports incl. local-day ranges and CSV download, format helpers) |
+| Lint / typecheck / build | ✅ clean; no chunk warning |
+| Browser review (live data) | ✅ dashboard tiles/charts/table, reports preview (incident summary, response times with real p95); no console errors |
+
+### Bugs found and fixed
+- Test fixtures mixed millisecond offsets with whole-second columns, so durations came out 1 s short. Fixed by anchoring fixtures to one whole-second "now" (precision difference documented in ADR-014).
+- (Visible, not a code bug) Dev incident #1 predates ADR-013, so the dashboard shows a negative time to acknowledge and the report a negative duration for it. Clean data computes correctly (e2e).
+
 ## Known issues
+- **Dev data created before ADR-013** (users, services, incident #1, audit rows) still has `created_at`/`updated_at` 5½ h in the future. New rows are correct. Fix by reseeding the dev database (user's choice). **Now visible** on the dashboard (negative time to acknowledge) and in reports (negative duration) for incident #1.
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Phase 5:** incidents opened automatically when a service becomes UNHEALTHY (the transition point is in `MonitoringService.checkAndRecord`), duplicate prevention through `uq_incidents_active_service`, alerts with acknowledgement, recovery recorded automatically (`recovered_at`) versus manual resolution, investigation notes, incident timeline from `audit_logs`, incident and alert pages.
-- Phase 6: dashboard and reports. Code-split Recharts.
-- Phase 7: production admin bootstrap command; shared throttler storage (Redis); `trust proxy`; Playwright browser tests in CI.
-- Git: Phase 4 work is uncommitted on `feature/phase-4-monitoring`. Commit only when the user asks, with no AI co-author lines.
+- **Phase 7:** complete the test matrix (anything missing from §9/§14-J), Playwright browser tests, Dockerfiles + docker-compose (MySQL in UTC, migrations as a release step), GitHub Actions CI (lint, typecheck, unit, e2e with a MySQL service, build), production admin bootstrap command, Redis-backed throttling note, `trust proxy`, deployment guide.
+- Dev data: reseed to remove the pre-ADR-013 timestamps (user's decision).
+- Git: Phase 6 is uncommitted on `feature/phase-6-analytics` (branched from the unmerged Phase 5 branch). Merge Phase 5 first, then Phase 6. Commit only when the user asks, with no AI co-author lines.

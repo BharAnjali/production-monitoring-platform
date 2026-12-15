@@ -50,8 +50,8 @@ The NestJS 12 scaffold included `@nestjs/observe` (a hosted telemetry SaaS) and 
 | AuthModule, UsersModule, AuditLogsModule (base) | Registration, login, JWT cookies, refresh rotation, RBAC, user admin | 2 ✅ |
 | ServicesModule, UrlSafetyModule | Monitored service CRUD, search, filters, stats, soft delete, SSRF-safe URL validation | 3 ✅ |
 | MonitoringModule, HealthChecksModule | Scheduled checks, DB leases, thresholds, history, summary and series, retention | 4 ✅ |
-| IncidentsModule, AlertsModule, AuditLogsModule | Detection, deduplication, lifecycle, notes, audit | 5 |
-| AnalyticsModule, ReportsModule | Aggregations, dashboard, CSV reports | 6 |
+| IncidentsModule, AlertsModule, AuditLogsModule | Detection, deduplication, lifecycle, notes, timeline, acknowledgement | 5 ✅ |
+| AnalyticsModule, ReportsModule | Aggregations, dashboard, reports, CSV export | 6 ✅ |
 
 
 ## Data model (Phase 2)
@@ -154,10 +154,57 @@ Response time = until final headers, redirects included.
 - failures below `MONITOR_FAILURE_THRESHOLD` make the service DEGRADED; reaching it makes the service UNHEALTHY;
 - leaving UNHEALTHY needs `MONITOR_RECOVERY_THRESHOLD` successes in a row (no flapping).
 
-**Time zones.** Every SQL time comparison uses `UTC_TIMESTAMP()`. Stored DATETIMEs are UTC, while `NOW()` follows the MySQL session zone. On the development machine that zone is IST, so `NOW()` would schedule everything 5½ hours off. Chart buckets use `TIMESTAMPDIFF(SECOND, '1970-01-01', …)`, which is zone-independent (unlike `UNIX_TIMESTAMP`).
+**Time zones.** Every SQL time comparison uses `UTC_TIMESTAMP()` (and, since ADR-013, every session also runs in UTC). Stored DATETIMEs are UTC, while `NOW()` follows the MySQL session zone. On the development machine that zone is IST, so `NOW()` would schedule everything 5½ hours off. Chart buckets use `TIMESTAMPDIFF(SECOND, '1970-01-01', …)`, which is zone-independent (unlike `UNIX_TIMESTAMP`).
 
 **Retention.** Hourly, in batches of 5000: `health_checks` older than `HEALTH_CHECK_RETENTION_DAYS`, plus refresh tokens expired or revoked more than a day ago. Incidents, notes, alerts and audit logs are never deleted.
 
 **Charts** (built with the dataviz guidance): one measure on one axis (average response time of successful checks). Buckets containing failures are shaded with the failure status color, rather than using a second y-axis. A dashed line marks the real "slow" threshold, the tooltip explains every bucket (including failure-only ones), isolated points get a dot, and the check log is the table view. Status colors were validated with the dataviz palette script: the original amber failed deuteranopia separation from red (ΔE 2.5), so marks now use `--warn #b07d00` (ΔE 8.2) and text uses `--warn-text #8a6200` (5.5:1). The list's heartbeat strip encodes results by **height** as well as color.
 
 **Development seed history:** `npm run seed` adds 24 h of *synthetic* checks only for seed services that have no real checks yet. The statuses come from the same health rules. Skip it with `SEED_HISTORY=false`.
+
+### ADR-012: Incident lifecycle
+```
+            3 failures in a row                 acknowledge / "Start investigating"
+ service ─────────────────────▶ OPEN ───────────────────────────────▶ INVESTIGATING
+ UNHEALTHY   (+ alert ACTIVE)    │  ▲                                   │
+                                 │  └────────── "Move back to open" ────┘
+            recovery, untouched  │                                      │ recovery: only recovered_at is set,
+            (INCIDENT_AUTO_RESOLVE)                                      │ a person decides; a relapse clears it
+                                 ▼                                      ▼
+                    RESOLVED (AUTO_RECOVERY)            RESOLVED (MANUAL, with note and resolver)
+```
+- **Automatic actions run inside the monitor's result transaction** (`IncidentAutomationService.onCheckRecorded` receives the same `EntityManager`). A check result, the incident it opens and the alert are committed together or not at all.
+- **Decisions are a pure function** (`decideAutomation`), unit-tested for every combination: open, failure recurred, auto-resolve, record recovery, nothing.
+- **No duplicates.** The engine simply inserts. `uq_incidents_active_service` (generated column = service_id while unresolved) rejects a second active incident, and the duplicate-key error is caught. InnoDB rolls back only that statement, so the check result still commits. Tested with 5 concurrent automations: one incident, one alert.
+- **Severity by environment:** Production → CRITICAL, Staging → MEDIUM, Development → LOW. Anyone can re-triage.
+- **Automatic recovery is kept separate from resolution.** `recovered_at` records when monitoring saw the service healthy again. `resolution_type` is AUTO_RECOVERY or MANUAL, and `resolved_by_id` is set only for people. Untouched (OPEN) incidents auto-resolve. If someone is investigating, the engine never closes the incident for them.
+- **Resolved is final.** A service still failing after a manual resolution gets a new incident on its next check, so history stays truthful.
+- **Acknowledge** is a conditional `UPDATE … WHERE status = 'ACTIVE'`. With two simultaneous clicks, one wins and the other gets 409 naming who acknowledged first. It also moves an OPEN incident to INVESTIGATING.
+- **Permissions:** developers and admins can both triage, acknowledge, resolve and add notes (spec: "developers investigate incidents… perform permitted incident actions"). Service management stays admin-only.
+- **Timeline:** every incident, alert and note event is written to `audit_logs` with `entity_type = 'INCIDENT'`. One indexed query `(entity_type, entity_id, created_at)` plus the notes table gives the full story with actors (`actor_id NULL` = the system).
+- **Navigation badges:** active incidents and unacknowledged alerts, refreshed every 30 s and immediately after any action.
+
+### ADR-013: Every database session runs in UTC
+Found during the Phase 5 browser review: a new incident showed "opened in 5 hours". Columns filled by MySQL itself (`created_at DEFAULT CURRENT_TIMESTAMP(6)`, `updated_at ON UPDATE CURRENT_TIMESTAMP`, soft-delete `deleted_at`) are computed in the **session** time zone. The development server runs in IST, while the app reads DATETIMEs as UTC (`timezone: 'Z'`), so those values were 5½ hours in the future. Values the app writes itself (`checked_at`, `last_login_at`, leases) were already correct.
+
+Fix: `utcMysqlDriver` (passed as TypeORM's `driver` option) runs `SET time_zone = '+00:00'` on every pooled connection the moment it is created, before any query. The app is now correct whatever the server's zone is, without changing global MySQL settings that other applications share. Regression tests assert the session zone is UTC and that DB-defaulted timestamps equal "now".
+
+Rows created before this fix keep their shifted values. On a development machine, reseed (see the README).
+
+### ADR-014: Analytics, reports and CSV
+- **Only live aggregation:** every dashboard and report figure is a SQL aggregate over `services`, `health_checks`, `incidents` and `alerts`. Nothing is hardcoded, cached or pre-computed, and deleted services are excluded. The e2e tests check every number against hand-computed fixtures.
+- **Definitions:**
+  - **uptime** = (up + slow) / all checks;
+  - **average response** = successful checks only (a 503 in 30 ms isn't "fast");
+  - **MTTA** = alert acknowledged − incident opened;
+  - **MTTR** = resolved − opened, over incidents resolved or acknowledged within the window;
+  - **p95** = smallest value with `CUME_DIST() ≥ 0.95` per service (MySQL 8 window function).
+- **The reader's calendar, UTC storage:** the dashboard sends `tzOffsetMinutes` (from `getTimezoneOffset`), and incidents are bucketed with `DATE(created_at + INTERVAL offset MINUTE)`. Reports take `[from, to)` as ISO-8601 **with offset** (`2026-12-15T00:00:00+05:30`), so "Yesterday" means the reader's yesterday. Limitation: a fixed offset ignores a DST change inside the window. Windows are capped at 92 days, and report endpoints are throttled to 30/min.
+- **CSV** (`reports/csv.ts`): RFC 4180 quoting, CRLF, a UTF-8 BOM for Excel, ISO-8601 UTC timestamps. **Formula injection** is neutralised: cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading apostrophe, because service names and titles are user-provided. Numbers stay numeric. Sent with `Content-Disposition: attachment` and `Cache-Control: no-store`; the frontend downloads it through the authenticated Axios client as a blob.
+- **Charts** (dataviz guidance):
+  - headline numbers are **stat tiles**, not charts;
+  - the incident trend is a **stacked bar** with severity on an **ordinal ink ramp** (`--sev-low … --sev-critical`, validated: monotone lightness, visible steps, light end ≥ 2:1). Red stays reserved for health state;
+  - slowest services are **ranked horizontal bars** in plain HTML, with the "slow" threshold marked and bars past it in the warn color;
+  - the failures table is the table view.
+- **Bundle:** chart components are lazy-loaded (`React.lazy`), so Recharts (~113 kB gzipped) loads only when a chart is shown. The Vite chunk-size warning is gone.
+- **Precision note:** `resolved_at`, `recovered_at` and `acknowledged_at` are `DATETIME` (whole seconds) while `created_at` is `DATETIME(6)`, so durations can be under-reported by less than 1 s.

@@ -24,6 +24,14 @@
     {
       "key": "serviceId",
       "value": "1"
+    },
+    {
+      "key": "incidentId",
+      "value": "1"
+    },
+    {
+      "key": "alertId",
+      "value": "1"
     }
   ],
   "item": [
@@ -690,6 +698,510 @@
               ]
             },
             "description": "Configuration and the last run of this instance."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Incidents",
+      "item": [
+        {
+          "name": "List active incidents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents?status=ACTIVE&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "status = ACTIVE (open + investigating) | OPEN | INVESTIGATING | RESOLVED. Also severity, serviceId, search."
+          }
+        },
+        {
+          "name": "Incident stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "stats"
+              ]
+            },
+            "description": "Counts by status, and active incidents by severity."
+          }
+        },
+        {
+          "name": "Get incident",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{incidentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{incidentId}}"
+              ]
+            },
+            "description": "Includes service, alert and resolution details."
+          }
+        },
+        {
+          "name": "Start investigating",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{incidentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{incidentId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INVESTIGATING\"\n}"
+            },
+            "description": "Any signed-in user. OPEN <-> INVESTIGATING only; 409 once resolved."
+          }
+        },
+        {
+          "name": "Change severity",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{incidentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{incidentId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"severity\": \"HIGH\"\n}"
+            },
+            "description": "LOW | MEDIUM | HIGH | CRITICAL."
+          }
+        },
+        {
+          "name": "Add note",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{incidentId}}/notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{incidentId}}",
+                "notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Gateway returns 503 since 10:42.\"\n}"
+            },
+            "description": "Allowed after resolution too."
+          }
+        },
+        {
+          "name": "Resolve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{incidentId}}/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{incidentId}}",
+                "resolve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resolutionNote\": \"Failover to the backup gateway.\"\n}"
+            },
+            "description": "Note required (5+ characters). Records who; resolves the alert; notes are kept. 409 if already resolved."
+          }
+        },
+        {
+          "name": "Timeline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{incidentId}}/timeline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{incidentId}}",
+                "timeline"
+              ]
+            },
+            "description": "Lifecycle events and notes, oldest first."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "item": [
+        {
+          "name": "Unacknowledged alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts?status=ACTIVE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                }
+              ]
+            },
+            "description": "ACTIVE | ACKNOWLEDGED | RESOLVED."
+          }
+        },
+        {
+          "name": "Alert stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts",
+                "stats"
+              ]
+            },
+            "description": "Counts by status."
+          }
+        },
+        {
+          "name": "Acknowledge",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts/{{alertId}}/acknowledge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts",
+                "{{alertId}}",
+                "acknowledge"
+              ]
+            },
+            "description": "Records who and when; an OPEN incident moves to INVESTIGATING. 409 names who acknowledged first."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Overview (24 h)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/overview?hours=24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            },
+            "description": "Services by health, uptime, average response, active incidents by severity, opened/resolved, MTTA and MTTR."
+          }
+        },
+        {
+          "name": "Per-service stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/services?hours=24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            },
+            "description": "Checks, failures, slow, uptime, response time; most failures first."
+          }
+        },
+        {
+          "name": "Incident trend (IST)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/incident-trend?days=14&tzOffsetMinutes=330",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "incident-trend"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "14"
+                },
+                {
+                  "key": "tzOffsetMinutes",
+                  "value": "330"
+                }
+              ]
+            },
+            "description": "Incidents opened per day by severity, in the viewer time zone (offset in minutes)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Incident summary (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/incident-summary?from=2026-12-09T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "incident-summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-09T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                }
+              ]
+            },
+            "description": "[from, to) as ISO-8601 with offset; at most 92 days. Types: incident-summary, service-health, response-times, incident-severity."
+          }
+        },
+        {
+          "name": "Service health (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/service-health?from=2026-12-09T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30&format=csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "service-health"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-09T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                },
+                {
+                  "key": "format",
+                  "value": "csv"
+                }
+              ]
+            },
+            "description": "Downloads a CSV (UTF-8 with BOM, CRLF). Cells starting with = + - @ are neutralised against formula injection."
+          }
+        },
+        {
+          "name": "Response times (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/response-times?from=2026-12-15T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "response-times"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-15T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                }
+              ]
+            },
+            "description": "Min, average, p95 (CUME_DIST window function) and max per service."
+          }
+        },
+        {
+          "name": "Severity (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/incident-severity?from=2026-11-16T00:00:00%2B05:30&to=2026-12-16T00:00:00%2B05:30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "incident-severity"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-16T00:00:00%2B05:30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16T00:00:00%2B05:30"
+                }
+              ]
+            },
+            "description": "Opened, resolved, auto-resolved, MTTA and MTTR per severity."
           }
         }
       ]

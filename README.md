@@ -2,7 +2,7 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 4 (monitoring engine) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 6 (dashboard and reports) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
@@ -28,7 +28,7 @@ production-monitoring-platform/
 ## Prerequisites
 
 - Node.js 22+ (developed on 24) and npm
-- MySQL 8.x running locally
+- MySQL 8.x running locally (any server time zone: the app runs every session in UTC, see ADR-013)
 
 ## Getting started
 
@@ -72,7 +72,7 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 
 | URL | Purpose |
 |---|---|
-| http://localhost:5173 | Web app |
+| http://localhost:5173 | Web app (opens on the dashboard) |
 | http://localhost:3000/health | Liveness probe |
 | http://localhost:3000/ready | Readiness probe (checks MySQL) |
 | http://localhost:3000/docs | Swagger / OpenAPI documentation |
@@ -125,6 +125,25 @@ Each service page shows uptime, average and 95th-percentile response time, a res
 Running more than one backend is safe: services are claimed with a database lease, so no service is checked twice at once. Set `MONITOR_ENABLED=false` on API-only instances.
 
 `npm run seed` also adds 24 hours of **synthetic** history to seed services that have never been checked, so charts have data on a fresh install (`SEED_HISTORY=false` to skip).
+
+## Incidents and alerts
+
+When a service becomes unhealthy, an incident and an alert open automatically. There is never more than one active incident per service. Anyone signed in can:
+- **Acknowledge** the alert, which moves the incident to *Investigating*.
+- **Add notes** and change severity.
+- **Resolve** the incident, with a note.
+
+If a service recovers before anyone has touched its incident, the incident closes itself (`INCIDENT_AUTO_RESOLVE`). While someone is investigating, recovery is only recorded and the person decides. Each incident has a full timeline. See [ADR-012](ARCHITECTURE.md#adr-012-incident-lifecycle).
+
+## Dashboard and reports
+
+The **dashboard** (home page) shows:
+- what's wrong right now: services by health and active incidents;
+- the last 24 hours or 7 days: uptime, average response time, incidents, and mean time to acknowledge and to resolve;
+- incidents per day for 14 days, in your time zone;
+- the slowest services and failures by service.
+
+**Reports:** incident summary, service health, response times (including p95) and severity, for today, yesterday, the last 7 or 30 days, or a custom range. Preview in the browser, or download as CSV. CSV cells are protected against spreadsheet formula injection. See [ADR-014](ARCHITECTURE.md#adr-014-analytics-reports-and-csv).
 
 ## API examples
 

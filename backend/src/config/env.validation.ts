@@ -180,6 +180,15 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(3650)
   HEALTH_CHECK_RETENTION_DAYS: number = 30;
+
+  /**
+   * When a service recovers and nobody has started investigating its incident
+   * (still OPEN), resolve it automatically (resolution type AUTO_RECOVERY).
+   * Incidents being investigated are never auto-resolved; recovery is only recorded.
+   */
+  @Transform(({ obj, key }) => toBool((obj as Record<string, unknown>)[key]))
+  @IsBoolean()
+  INCIDENT_AUTO_RESOLVE: boolean = true;
 }
 
 function toBool(value: unknown): unknown {
