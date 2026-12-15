@@ -2,13 +2,13 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 1 (project setup) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 5 (incidents and alerts) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19, Vite, React Router, Axios, Recharts, plain CSS (design tokens) |
+| Frontend | React 19, Vite, React Router, Axios, Recharts, plain CSS with design tokens, Atkinson Hyperlegible Next (self-hosted) |
 | Backend | Node.js, NestJS 12 (TypeScript, ESM), TypeORM, MySQL 8, class-validator, Helmet, Swagger |
 | Testing | Vitest (backend and frontend), Supertest, React Testing Library |
 | Tooling | oxlint, Prettier, Git; Docker and GitHub Actions in Phase 7 |
@@ -28,25 +28,28 @@ production-monitoring-platform/
 ## Prerequisites
 
 - Node.js 22+ (developed on 24) and npm
-- MySQL 8.x running locally
+- MySQL 8.x running locally (any server time zone: the app runs every session in UTC, see ADR-013)
 
 ## Getting started
 
 ### 1. Database
 
-Create an empty database (the schema itself is created by migrations):
+Create two empty databases: one for development, one used only by the e2e tests (the tables are created by migrations):
 
 ```sql
 CREATE DATABASE production_monitoring CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE production_monitoring_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
 ### 2. Backend
 
 ```bash
 cd backend
-cp .env.example .env      # then set DB_USERNAME / DB_PASSWORD
+cp .env.example .env      # set DB_USERNAME / DB_PASSWORD, JWT_ACCESS_SECRET, SEED_DEFAULT_PASSWORD
 npm install
 npm run db:check          # verifies the MySQL credentials
+npm run migration:run     # creates the tables
+npm run seed              # dev users (admin@pmp.local, dev@pmp.local, oncall@pmp.local) + 6 services
 npm run start:dev         # http://localhost:3000
 ```
 
@@ -81,7 +84,9 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 |---|---|
 | `npm run start:dev` | Start with watch mode |
 | `npm run build` / `npm run start:prod` | Compile / run compiled build |
-| `npm test` / `npm run test:e2e` | Unit tests / end-to-end tests (needs MySQL) |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | End-to-end tests against `production_monitoring_test` (rebuilt from migrations on every run) |
+| `npm run seed` | Development users (refuses to run when `NODE_ENV=production`; safe to re-run) |
 | `npm run lint` / `npm run typecheck` | Lint / type-check |
 | `npm run db:check` | Check MySQL connectivity |
 | `npm run migration:generate -- src/database/migrations/<Name>` | Generate a migration from entity changes |
@@ -94,7 +99,51 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 | `npm test` | Component tests |
 | `npm run lint` | Lint |
 
+## Signing in
+
+Open http://localhost:5173 and sign in as `admin@pmp.local` or `dev@pmp.local`. The password is `SEED_DEFAULT_PASSWORD` in `backend/.env`. Admins see the **Users** page; developers do not, and the API refuses them (403) either way.
+
+Sessions use HttpOnly cookies: a 15-minute access token and a 7-day rotating refresh token. The app never stores tokens in `localStorage`. Details: [ARCHITECTURE.md](ARCHITECTURE.md#adr-008-authentication-design).
+
+## Services
+
+Admins register the services to watch: a name (unique per environment), an environment (Production, Staging, Development), the URL to check, and an optional description. Developers can view everything but not change it. The list shows the worst health first.
+
+**URLs are checked for SSRF.** The server refuses URLs that point to localhost, private networks or cloud metadata, including public-looking names that resolve to them. See [ADR-009](ARCHITECTURE.md#adr-009-ssrf-protection-for-monitored-urls). `MONITOR_ALLOW_PRIVATE_TARGETS=true` lifts this for a local demo only.
+
+Deleting a service is a soft delete (its history stays), and it is refused while the service has an unresolved incident.
+
+## Monitoring
+
+With the backend running, every monitored service is checked every `MONITOR_INTERVAL_SECONDS` (default 60 s):
+- A slow answer (over 2 s) is **degraded**.
+- 3 failures in a row make a service **unhealthy**.
+- 2 successes in a row make it **healthy** again.
+
+Each service page shows uptime, average and 95th-percentile response time, a response-time chart (24 h or 7 days) and the check log. Admins can run **Check now**. Lists refresh every 30 seconds while the tab is visible. All settings are in `backend/.env.example`; design notes are in [ADR-011](ARCHITECTURE.md#adr-011-monitoring-engine).
+
+Running more than one backend is safe: services are claimed with a database lease, so no service is checked twice at once. Set `MONITOR_ENABLED=false` on API-only instances.
+
+`npm run seed` also adds 24 hours of **synthetic** history to seed services that have never been checked, so charts have data on a fresh install (`SEED_HISTORY=false` to skip).
+
+## Incidents and alerts
+
+When a service becomes unhealthy, an incident and an alert open automatically. There is never more than one active incident per service. Anyone signed in can:
+- **Acknowledge** the alert, which moves the incident to *Investigating*.
+- **Add notes** and change severity.
+- **Resolve** the incident, with a note.
+
+If a service recovers before anyone has touched its incident, the incident closes itself (`INCIDENT_AUTO_RESOLVE`). While someone is investigating, recovery is only recorded and the person decides. Each incident has a full timeline. See [ADR-012](ARCHITECTURE.md#adr-012-incident-lifecycle).
+
+## API examples
+
+- Swagger UI: http://localhost:3000/docs
+- Postman: import [`docs/postman/production-monitoring.postman_collection.json`](docs/postman/production-monitoring.postman_collection.json) and set the `password` variable.
+
 ## Security notes
 
 - Secrets live only in `.env` files, which are git-ignored. Commit `.env.example` only.
 - TypeORM `synchronize` is disabled; schema changes go through migrations.
+- Passwords are hashed with bcrypt (cost 12); responses never include hashes.
+- Login and registration are rate-limited; every other route has a global limit.
+- `ALLOW_REGISTRATION` must be `false` in production. Admins create accounts and assign roles.

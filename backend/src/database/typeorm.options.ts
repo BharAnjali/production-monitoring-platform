@@ -1,4 +1,6 @@
 import type { DataSourceOptions } from 'typeorm';
+import { SnakeNamingStrategy } from './snake-naming.strategy.js';
+import { utcMysqlDriver } from './utc-mysql-driver.js';
 
 type DbEnv = {
   DB_HOST: string;
@@ -17,6 +19,7 @@ type DbEnv = {
 export function buildTypeOrmOptions(env: DbEnv): DataSourceOptions {
   return {
     type: 'mysql',
+    driver: utcMysqlDriver, // every session runs in UTC (see utc-mysql-driver.ts)
     host: env.DB_HOST,
     port: Number(env.DB_PORT),
     username: env.DB_USERNAME,
@@ -29,6 +32,7 @@ export function buildTypeOrmOptions(env: DbEnv): DataSourceOptions {
     // Never let TypeORM alter the schema on its own: schema changes go
     // through reviewed migration files only.
     synchronize: false,
+    namingStrategy: new SnakeNamingStrategy(),
     migrations: [`${import.meta.dirname}/migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',
   };

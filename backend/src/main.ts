@@ -1,9 +1,9 @@
-import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { configureApp } from './app.setup.js';
 import type { EnvironmentVariables } from './config/env.validation.js';
 
 async function bootstrap() {
@@ -13,38 +13,36 @@ async function bootstrap() {
     logger: new ConsoleLogger({
       json: true,
       logLevels: ['log', 'warn', 'error', 'fatal'],
-      redact: ['password', 'passwordHash', 'authorization', 'token', 'secret'],
+      redact: [
+        'password',
+        'passwordHash',
+        'authorization',
+        'cookie',
+        'token',
+        'secret',
+      ],
     }),
   });
+  configureApp(app);
   const config = app.get(ConfigService<EnvironmentVariables, true>);
-
-  app.use(helmet());
-  app.enableCors({
-    origin: config
-      .get('CORS_ORIGINS', { infer: true })
-      .split(',')
-      .map((o) => o.trim()),
-    credentials: true,
-  });
-
-  // Versioned API under /api/v1; probes stay at the root for orchestrators.
-  app.setGlobalPrefix('api/v1', { exclude: ['health', 'ready'] });
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true, // strip unknown fields
-      forbidNonWhitelisted: true, // ...and reject requests that send them
-      transform: true, // turn query/body strings into DTO types
-    }),
-  );
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Production Monitoring & Incident Intelligence API')
-    .setVersion('0.1.0')
+    .setDescription(
+      'Sign in with POST /api/v1/auth/login: the browser then sends the HttpOnly access_token cookie automatically. ' +
+        'Scripts can send the same JWT as `Authorization: Bearer <token>`.',
+    )
+    .setVersion('0.2.0')
+    .addCookieAuth('access_token')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup('docs', app, () =>
-    SwaggerModule.createDocument(app, swaggerConfig),
+  SwaggerModule.setup(
+    'docs',
+    app,
+    () => SwaggerModule.createDocument(app, swaggerConfig),
+    {
+      swaggerOptions: { withCredentials: true },
+    },
   );
 
   app.enableShutdownHooks();
@@ -54,6 +52,7 @@ async function bootstrap() {
   new Logger('Bootstrap').log('Backend started', {
     port,
     env: config.get('NODE_ENV', { infer: true }),
+    registration: config.get('ALLOW_REGISTRATION', { infer: true }),
   });
 }
 await bootstrap();

@@ -1,29 +1,49 @@
-/* Design tokens: the single place for colors, spacing and type. */
+/*
+ * Design tokens. Principle: color means state.
+ * The interface is graphite on paper; saturated color is reserved for
+ * service health, so anything red on screen is always a real problem.
+ */
 :root {
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Type: Atkinson Hyperlegible Next keeps l/1/I and 0/O distinct, which
+     matters when reading host names and ids under pressure. */
+  --font: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  /* Minor-third scale (x1.2) from a 15px body. */
+  --text-sm: 12.5px;
+  --text-base: 15px;
+  --text-md: 18px;
+  --text-lg: 21.5px;
+  --text-xl: 26px;
 
-  --bg: #f6f7f9;
+  /* Neutrals: a cool grey-green paper, not cream, not a dark console. */
+  --paper: #f2f3f0;
   --surface: #ffffff;
-  --border: #e3e6eb;
-  --text: #1a1f29;
-  --text-muted: #6b7280;
-  --accent: #2f5bea;
+  --ink: #1a1d1b;
+  --graphite: #5c635e;
+  --rule: #d8dcd6;
+  --rule-strong: #b9bfb7;
+  --hover: #e9ebe6;
 
-  --healthy: #16a34a;
-  --healthy-bg: #e8f6ee;
-  --degraded: #d97706;
-  --degraded-bg: #fdf3e3;
-  --unhealthy: #dc2626;
-  --unhealthy-bg: #fdecec;
-  --unknown: #6b7280;
-  --unknown-bg: #eef0f3;
+  /* State colors (WCAG AA on white for text use). */
+  --ok: #1d7a4c;
+  --ok-wash: #e3f1e9;
+  /* Amber validated against red and green (dataviz validator): CVD dE 8.2,
+     normal-vision dE 16.3. Marks use --warn; text uses the darker --warn-text (5.5:1). */
+  --warn: #b07d00;
+  --warn-text: #8a6200;
+  --warn-wash: #fbeedb;
+  --fail: #c2352b;
+  --fail-wash: #fae4e1;
+  --none: #7c847e;
+  --none-wash: #eceeea;
 
-  --radius: 8px;
+  --radius-sm: 4px;
+  --radius: 6px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-10: 40px;
 }

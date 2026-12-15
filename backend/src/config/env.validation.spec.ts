@@ -4,6 +4,7 @@ const valid = {
   DB_HOST: 'localhost',
   DB_USERNAME: 'root',
   DB_NAME: 'production_monitoring',
+  JWT_ACCESS_SECRET: 'x'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -32,5 +33,24 @@ describe('validateEnv', () => {
     } catch (e) {
       expect((e as Error).message).not.toContain('super-secret');
     }
+  });
+
+  it('requires a JWT secret of at least 32 characters', () => {
+    expect(() => validateEnv({ ...valid, JWT_ACCESS_SECRET: 'short' })).toThrow(
+      /JWT_ACCESS_SECRET/,
+    );
+  });
+
+  it('parses ALLOW_REGISTRATION strictly ("false" stays false)', () => {
+    expect(
+      validateEnv({ ...valid, ALLOW_REGISTRATION: 'false' }).ALLOW_REGISTRATION,
+    ).toBe(false);
+    expect(
+      validateEnv({ ...valid, ALLOW_REGISTRATION: 'true' }).ALLOW_REGISTRATION,
+    ).toBe(true);
+    expect(validateEnv(valid).ALLOW_REGISTRATION).toBe(false);
+    expect(() => validateEnv({ ...valid, ALLOW_REGISTRATION: 'yes' })).toThrow(
+      /ALLOW_REGISTRATION/,
+    );
   });
 });
