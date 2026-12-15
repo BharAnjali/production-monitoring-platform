@@ -1,0 +1,29 @@
+/* Design tokens: the single place for colors, spacing and type. */
+:root {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #e3e6eb;
+  --text: #1a1f29;
+  --text-muted: #6b7280;
+  --accent: #2f5bea;
+
+  --healthy: #16a34a;
+  --healthy-bg: #e8f6ee;
+  --degraded: #d97706;
+  --degraded-bg: #fdf3e3;
+  --unhealthy: #dc2626;
+  --unhealthy-bg: #fdecec;
+  --unknown: #6b7280;
+  --unknown-bg: #eef0f3;
+
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+}
