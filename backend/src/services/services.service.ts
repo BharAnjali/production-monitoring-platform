@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Not, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
 import { AuditAction, AuditEntity } from '../audit-logs/audit-actions.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { isDuplicateEntryError } from '../common/db-errors.js';
@@ -267,10 +267,17 @@ export class ServicesService {
         .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!service) throw new NotFoundException('Service not found');
 
-      const openIncidents = await manager.getRepository(Incident).countBy({
-        serviceId: id,
-        status: Not(IncidentStatus.Resolved),
-      });
+      // Locking read: must see the latest committed incidents on MySQL and on
+      // TiDB (whose plain reads use the snapshot from transaction start).
+      const openIncidents = await manager
+        .getRepository(Incident)
+        .createQueryBuilder('i')
+        .setLock('pessimistic_write')
+        .where('i.serviceId = :id AND i.status <> :resolved', {
+          id,
+          resolved: IncidentStatus.Resolved,
+        })
+        .getCount();
       if (openIncidents > 0) {
         throw new ConflictException(
           'Resolve the open incident on this service before deleting it',
