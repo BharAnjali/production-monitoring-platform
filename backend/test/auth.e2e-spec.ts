@@ -55,6 +55,9 @@ describe('Auth (e2e)', () => {
         .getOneOrFail();
       expect(stored.passwordHash).toMatch(/^\$2[aby]\$/); // bcrypt, not plaintext
       expect(stored.passwordHash).not.toContain(PASSWORD);
+      expect(Math.abs(stored.createdAt.getTime() - Date.now())).toBeLessThan(
+        10_000,
+      ); // DB default, read back as UTC
 
       const cookie = cookiesFrom(res.headers['set-cookie']);
       await http().get(`${API}/auth/me`).set('Cookie', cookie).expect(200);

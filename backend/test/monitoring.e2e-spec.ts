@@ -10,6 +10,7 @@ import {
   HealthCheck,
 } from '../src/health-checks/health-check.entity.js';
 import type { ProbeOutcome } from '../src/monitoring/health-rules.js';
+import { IncidentAutomationService } from '../src/incidents/incident-automation.service.js';
 import { HttpProbe } from '../src/monitoring/http-probe.js';
 import { MonitoringService } from '../src/monitoring/monitoring.service.js';
 import { RetentionService } from '../src/monitoring/retention.service.js';
@@ -139,6 +140,7 @@ describe('Monitoring engine (e2e)', () => {
         db,
         fakeProbe as unknown as HttpProbe,
         app.get(SchedulerRegistry),
+        app.get(IncidentAutomationService),
         app.get(ConfigService),
       );
       expect(other.instanceId).not.toBe(monitor.instanceId);

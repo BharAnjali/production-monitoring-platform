@@ -2,7 +2,7 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 4 (monitoring engine) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 5 (incidents and alerts) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
@@ -28,7 +28,7 @@ production-monitoring-platform/
 ## Prerequisites
 
 - Node.js 22+ (developed on 24) and npm
-- MySQL 8.x running locally
+- MySQL 8.x running locally (any server time zone: the app runs every session in UTC, see ADR-013)
 
 ## Getting started
 
@@ -125,6 +125,15 @@ Each service page shows uptime, average and 95th-percentile response time, a res
 Running more than one backend is safe: services are claimed with a database lease, so no service is checked twice at once. Set `MONITOR_ENABLED=false` on API-only instances.
 
 `npm run seed` also adds 24 hours of **synthetic** history to seed services that have never been checked, so charts have data on a fresh install (`SEED_HISTORY=false` to skip).
+
+## Incidents and alerts
+
+When a service becomes unhealthy, an incident and an alert open automatically. There is never more than one active incident per service. Anyone signed in can:
+- **Acknowledge** the alert, which moves the incident to *Investigating*.
+- **Add notes** and change severity.
+- **Resolve** the incident, with a note.
+
+If a service recovers before anyone has touched its incident, the incident closes itself (`INCIDENT_AUTO_RESOLVE`). While someone is investigating, recovery is only recorded and the person decides. Each incident has a full timeline. See [ADR-012](ARCHITECTURE.md#adr-012-incident-lifecycle).
 
 ## API examples
 
