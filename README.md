@@ -1,8 +1,22 @@
 # Production Monitoring & Incident Intelligence Platform
 
+<img src="docs/brand/logo-mark.svg" alt="" width="48" height="48">
+
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
 > Status: **Phase 6 (dashboard and reports) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+
+## Screenshots
+
+| Dashboard | Services |
+|---|---|
+| ![Dashboard: status banner, live counts, uptime, incident trend and slowest services](docs/screenshots/dashboard.jpg) | ![Services list: worst health first, environment tabs and a heartbeat strip of the last 30 checks](docs/screenshots/services.jpg) |
+| **Service history** | **Incident** |
+| ![Service page: uptime, response time percentiles, response-time chart and check log](docs/screenshots/service-history.jpg) | ![Incident opened automatically, with alert acknowledgement, triage and timeline](docs/screenshots/incident.jpg) |
+
+![Sign-in with the status-shape legend](docs/screenshots/sign-in.jpg)
+
+Real data from a local run: the seed services point at public test endpoints (`httpbin.org/status/503` always fails, `/delay/3` is always slow), and the monitoring engine opened the incident by itself.
 
 ## Tech stack
 
@@ -87,6 +101,7 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests against `production_monitoring_test` (rebuilt from migrations on every run) |
 | `npm run seed` | Development users (refuses to run when `NODE_ENV=production`; safe to re-run) |
+| `npm run db:reset -- --confirm <db-name>` | **Deletes all data**, re-runs migrations and the seed (development only; needs the exact database name) |
 | `npm run lint` / `npm run typecheck` | Lint / type-check |
 | `npm run db:check` | Check MySQL connectivity |
 | `npm run migration:generate -- src/database/migrations/<Name>` | Generate a migration from entity changes |
