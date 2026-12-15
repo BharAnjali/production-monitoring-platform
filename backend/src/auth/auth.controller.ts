@@ -35,6 +35,7 @@ import type { AuthUser, SessionMeta } from './auth.types.js';
 import { AuthService, Session } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { DemoPolicy } from './demo-policy.js';
 
 // Read at request time, after ConfigModule has loaded .env into process.env.
 const authLimit = () => Number(process.env.AUTH_THROTTLE_LIMIT ?? 5);
@@ -46,6 +47,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: ConfigService<EnvironmentVariables, true>,
+    private readonly demo: DemoPolicy,
   ) {}
 
   @Public()
@@ -127,7 +129,10 @@ export class AuthController {
     return this.config.get('NODE_ENV', { infer: true }) === NodeEnv.Production;
   }
 
-  private respond(res: Response, session: Session): UserResponseDto {
+  private respond(
+    res: Response,
+    session: Session,
+  ): UserResponseDto & { readOnly: boolean } {
     setAuthCookies(res, {
       accessToken: session.accessToken,
       accessTtlSeconds: this.config.get('JWT_ACCESS_TTL_SECONDS', {
@@ -137,7 +142,10 @@ export class AuthController {
       refreshExpiresAt: session.refreshToken.expiresAt,
       secure: this.secureCookies,
     });
-    return session.user; // tokens travel only in HttpOnly cookies, never in the body
+    // Tokens travel only in HttpOnly cookies, never in the body.
+    return Object.assign(session.user, {
+      readOnly: this.demo.isReadOnly(session.user.email),
+    });
   }
 }
 

@@ -4,7 +4,15 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 6 (dashboard and reports) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+[![CI](https://github.com/BharAnjali/production-monitoring-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/BharAnjali/production-monitoring-platform/actions/workflows/ci.yml)
+
+> Status: **Phase 7 (deployment readiness) complete.** Live demo: _add your Vercel URL here after deploying_ (read-only demo login is shown on the sign-in page). See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+
+## Live demo and hosting
+
+Hosted for free: **Vercel** (frontend) → **Render** (NestJS API + scheduler) → **TiDB Cloud Starter** (MySQL-compatible). Step-by-step guide: [DEPLOYMENT.md](DEPLOYMENT.md).
+
+The free backend sleeps when nobody is using it, so monitoring runs **while the demo is in use**. The first visit takes up to a minute to wake the server (the app says so), and the dashboard shows when monitoring last started. The public demo account is **read-only**: the server refuses every change from it.
 
 ## Screenshots
 
@@ -101,6 +109,9 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests against `production_monitoring_test` (rebuilt from migrations on every run) |
 | `npm run seed` | Development users (refuses to run when `NODE_ENV=production`; safe to re-run) |
+| `npm run migration:run:prod` | Apply migrations without a `.env` file (used on Render at startup) |
+| `npm run user:create-admin -- --email … --name …` | Create an admin on any database; password from `ADMIN_PASSWORD` |
+| `npm run seed:demo -- --confirm` | Public demo account (must be in `DEMO_READONLY_EMAILS`) + demo services; allowed in production |
 | `npm run db:reset -- --confirm <db-name>` | **Deletes all data**, re-runs migrations and the seed (development only; needs the exact database name) |
 | `npm run lint` / `npm run typecheck` | Lint / type-check |
 | `npm run db:check` | Check MySQL connectivity |

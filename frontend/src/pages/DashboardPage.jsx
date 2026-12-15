@@ -8,7 +8,8 @@ import { Severity } from '../components/IncidentBits'
 import { StatusBanner } from '../components/StatusBanner'
 import { StatusGlyph } from '../components/StatusGlyph'
 import { usePolling } from '../hooks/usePolling'
-import { formatDuration, formatMs } from '../utils/format'
+import { DEMO } from '../utils/demo'
+import { formatDateTime, formatDuration, formatMs, formatRelative } from '../utils/format'
 import { HEALTH_LABELS } from '../utils/labels'
 
 // Charts load on demand: Recharts stays out of the first page load.
@@ -68,6 +69,12 @@ export function DashboardPage() {
       {o && (
         <>
           <StatusBanner overview={o} />
+          {DEMO.enabled && engine.data?.startedAt && (
+            <p className="gap-note" title={formatDateTime(engine.data.startedAt)}>
+              Monitoring started {formatRelative(engine.data.startedAt)}. This free demo server sleeps while nobody is
+              using it, so periods before that may have no checks.
+            </p>
+          )}
           <section aria-labelledby="now-h">
             <h2 id="now-h" className="dash__heading">Right now</h2>
             <div className="tiles">

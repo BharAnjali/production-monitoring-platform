@@ -9,7 +9,8 @@ import axios from 'axios'
 export const api = axios.create({
   baseURL: '/api/v1',
   withCredentials: true,
-  timeout: 15000,
+  // Long enough for a free-tier backend to wake from sleep (up to about a minute).
+  timeout: 70000,
 })
 
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired'

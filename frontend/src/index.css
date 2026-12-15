@@ -370,3 +370,13 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-1); padding
   .banner__action { margin-left: 0; }
 }
 .chart__note { font-size: var(--text-sm); color: var(--graphite); }
+
+/* ---------- Hosting: waking server, demo mode ---------- */
+.waking { display: grid; justify-items: center; gap: var(--space-3); text-align: center; max-width: 42ch; padding: var(--space-6); }
+.waking__title { font-weight: 650; font-size: var(--text-md); }
+.demo-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--warn-text); background: var(--warn-wash); border-radius: 999px; padding: 2px 9px; margin-top: 2px; width: fit-content; }
+.demo-box { margin-top: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px dashed var(--rule-strong); border-radius: 10px; background: var(--surface); }
+.demo-box p { margin-bottom: var(--space-3); }
+.demo-box code { font-size: var(--text-sm); }
+.gap-note { font-size: var(--text-sm); color: var(--graphite); margin: var(--space-2) 0 0; }
+.readonly-note { font-size: var(--text-sm); color: var(--graphite); }

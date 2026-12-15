@@ -9,6 +9,7 @@ type DbEnv = {
   DB_PASSWORD: string;
   DB_NAME: string;
   DB_SOCKET_PATH?: string;
+  DB_SSL?: boolean;
 };
 
 /**
@@ -27,6 +28,11 @@ export function buildTypeOrmOptions(env: DbEnv): DataSourceOptions {
     database: env.DB_NAME,
     // mysql2 ignores host/port when socketPath is set.
     ...(env.DB_SOCKET_PATH ? { socketPath: env.DB_SOCKET_PATH } : {}),
+    // TLS with certificate verification (system CAs). Hosted MySQL such as
+    // TiDB Cloud requires it; it also lets MySQL 8 auth work over TCP.
+    ...(env.DB_SSL
+      ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } }
+      : {}),
     charset: 'utf8mb4',
     timezone: 'Z', // store and read every DATETIME as UTC
     // Never let TypeORM alter the schema on its own: schema changes go
