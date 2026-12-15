@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchReadiness } from '../api/system'
-import { StatusBadge } from '../components/StatusBadge'
+import { StatusBadge } from '../components/StatusGlyph'
 
 /**
  * Phase 1 page: shows the real readiness of the backend and its MySQL

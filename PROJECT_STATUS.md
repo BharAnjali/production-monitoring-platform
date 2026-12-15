@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 2 complete ✅ (on branch `feature/phase-2-auth`, not yet committed). Next: Phase 3 (service management).
-**Last updated:** 2026-12-15 (Phase 2)
+**Current phase:** Phase 3 complete ✅ (on branch `feature/phase-3-services`, not yet committed). Next: Phase 4 (monitoring engine).
+**Last updated:** 2026-12-15 (Phase 3)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
 
@@ -10,8 +10,8 @@
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project setup | ✅ Complete (2026-12-15) |
-| 2 | Database schema + authentication | ✅ Complete (2026-12-15) |
-| 3 | Service management | ⏳ Not started |
+| 2 | Database schema + authentication | ✅ Complete (2026-12-15), merged to develop (PR #2) |
+| 3 | Service management | ✅ Complete (2026-12-15) |
 | 4 | Monitoring engine | ⏳ Not started |
 | 5 | Incidents, alerts, audit | ⏳ Not started |
 | 6 | Analytics and reports | ⏳ Not started |
@@ -96,23 +96,52 @@ frontend: npm i react-router-dom axios recharts
 | Lint / typecheck / build (both apps) | ✅ clean |
 | Full flow through the Vite proxy (curl) | ✅ login sets HttpOnly cookies, me, 403 for developer on /users, refresh, logout, admin list |
 | Passwords in logs | ✅ none |
-| Manual click-through in a browser | ⏳ not done (Chrome extension not connected) |
+| Browser click-through (Chrome, 12-step checklist) | ✅ all 12 pass: redirect when signed out, form validation, wrong password, admin login, HttpOnly cookies invisible to JS and empty localStorage, search and filters, add user, role change, deactivate with confirm, developer gets Access denied, silent refresh after the access token is invalidated, narrow layout, registration; no console errors |
 
 ### Bugs found and fixed
 - The generated migration hardcoded the database name in `typeorm_metadata` inserts → now read from the connection.
 - **Deadlock** when two admins demoted each other at once (500) → every admin update locks all admin rows in id order first; deadlocks or lock timeouts are mapped to 409.
 - Theft detection also fired for the victim's other devices → only flagged when live sessions were actually revoked.
 - The login response showed `lastLoginAt: null` → it now returns the just-recorded time.
+- Found in the browser: registration signed the user in but left "Last sign-in: Never" → registration now records the login.
+- Found in the browser: Users table columns shifted when filters changed the rows → fixed column widths.
 
 ### Decisions
 - ADR-008 (auth design) in ARCHITECTURE.md. `@nestjs/jwt` + `bcrypt` were chosen over the new `@nestjs/authentication` 0.x package.
 - Unknown routes answer 404 before authentication (Nest routes before guards).
 
+## Phase 3 — Service management
+
+### Implemented
+- **Backend `ServicesModule`:** `GET /services` (any user; filters environment, healthStatus, monitoringEnabled, search; `sort=health` worst first by default, also `name` and `updated`; pagination), `GET /services/stats` (real counts by environment and health), `GET /services/:id`, and ADMIN-only `POST`, `PATCH` (edit, pause or resume monitoring) and `DELETE` (soft delete; 409 while an incident is unresolved). A URL change resets health to UNKNOWN. Duplicate name per environment returns 409 (enforced by the database, safe under concurrency). Audit entries: SERVICE_CREATED, SERVICE_UPDATED, SERVICE_DELETED, MONITORING_PAUSED, MONITORING_RESUMED (with before and after values).
+- **SSRF guard `UrlSafetyService`** (ADR-009): syntax, internal host names, DNS resolution with every address vetted, IPv4 and IPv6 blocked ranges, injectable resolver. New setting `MONITOR_ALLOW_PRIVATE_TARGETS` (default false).
+- **Seed:** 6 services pointing at real public test endpoints (OK, slow, failing, paused). Health stays UNKNOWN until real checks run.
+- **Frontend design system** (ADR-010): tokens, Atkinson Hyperlegible Next, status shape glyphs, light sidebar with the user menu, flat tables, responsive fixes. Existing pages (login, users, status) restyled.
+- **Frontend pages:** Services list (environment tabs with real counts, search and filters, worst-first table, empty states for first run, no matches and errors), service detail (facts, pause or resume, edit, honest "no checks yet" history, typed-name delete), add and edit form (client validation that mirrors the backend; server SSRF and duplicate-name errors shown next to their field).
+- **Postman:** Services folder added, including an SSRF example request.
+
+### Verification results
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 73/73 (37 new SSRF-guard cases: encodings, IPv6, mapped addresses, DNS answers) |
+| Backend e2e (test DB, fake DNS) | ✅ 68/68 (32 new: CRUD, RBAC, 10 unsafe URLs, uniqueness and concurrency, filters, sort, pagination, stats, soft delete, open-incident guard) |
+| Frontend tests | ✅ 63/63 (glyphs, services list, form, detail with delete confirmation) |
+| Lint / typecheck / build (both apps) | ✅ clean |
+| Browser review (Chrome) | ✅ list, detail, SSRF refusal shown at the URL field, add with real DNS, typed delete, narrow-screen layout via 390 px frames; no console errors |
+
+### Bugs found and fixed
+- The SSRF block list contained `::ffff:0:0/96`, which Node's BlockList also applies to plain IPv4, so **every** URL was refused (caught by unit tests).
+- Sorting worst-first with TypeORM `skip/take` and a join produced a 500 → switched to `offset/limit` (safe because the only join is many-to-one).
+- Visual review: misaligned Response heading, cramped narrow layout (wrapping nav, clipped environment tabs, truncated health labels, wrapping buttons) → fixed.
+
+### Phase 2 follow-ups (made after the Phase 2 commit, carried on this branch)
+- Registration now records `lastLoginAt` (it signs the user in).
+- Users table uses fixed column widths.
+
 ## Known issues
-- None.
+- After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Phase 3:** services CRUD with SSRF-safe URL validation, search and pagination, React service pages.
-- Phase 4: retention job for old `health_checks` and expired `refresh_tokens`.
-- Phase 7: a production admin bootstrap command (seed is dev-only); shared throttler storage (Redis) for multiple instances; `trust proxy` setting behind a load balancer.
-- Git: Phase 2 work is uncommitted on `feature/phase-2-auth`. Commit only when the user asks, with no AI co-author lines.
+- **Phase 4: monitoring engine.** Scheduled checks with `@nestjs/schedule`, configurable interval, timeout and thresholds, concurrency limit, no overlapping runs (DB-backed lease for multiple instances), SSRF re-check before every request, a pinned IP and redirect re-validation, health status transitions, `health_checks` history and a retention job, expired refresh-token cleanup, health-check history on the service page.
+- Phase 7: production admin bootstrap command; shared throttler storage (Redis); `trust proxy` behind a load balancer; Playwright browser tests in CI.
+- Git: Phase 3 work and the two Phase 2 follow-ups are uncommitted on `feature/phase-3-services`. Commit only when the user asks, with no AI co-author lines.

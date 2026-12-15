@@ -9,7 +9,9 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles.guard.js';
 import { EnvironmentVariables, validateEnv } from './config/env.validation.js';
 import { buildTypeOrmOptions } from './database/typeorm.options.js';
+import { UrlSafetyModule } from './common/url-safety/url-safety.module.js';
 import { HealthModule } from './health/health.module.js';
+import { ServicesModule } from './services/services.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -52,6 +54,8 @@ import { UsersModule } from './users/users.module.js';
     AuditLogsModule,
     UsersModule,
     AuthModule,
+    UrlSafetyModule,
+    ServicesModule,
   ],
   providers: [
     // Global guards run in this order: rate limit -> who are you -> are you allowed.

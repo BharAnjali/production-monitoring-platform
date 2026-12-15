@@ -6,7 +6,23 @@ import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import {
+  DNS_LOOKUP,
+  type DnsLookup,
+} from '../src/common/url-safety/url-safety.service.js';
 import { User, UserRole } from '../src/users/user.entity.js';
+
+/** Fake DNS for e2e tests. Any *.test-public.dev name is public; some names resolve to private IPs. */
+export const fakeDnsLookup: DnsLookup = async (host) => {
+  const fixed: Record<string, string> = {
+    'internal-looking.test-public.dev': '10.0.0.8',
+    'metadata.test-public.dev': '169.254.169.254',
+  };
+  if (fixed[host]) return [{ address: fixed[host], family: 4 }];
+  if (host.endsWith('.test-public.dev'))
+    return [{ address: '93.184.216.34', family: 4 }];
+  throw new Error('ENOTFOUND');
+};
 
 export const PASSWORD = 'Test-pass-2026';
 
@@ -16,7 +32,11 @@ export async function createTestApp(): Promise<{
 }> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
-  }).compile();
+  })
+    // Deterministic DNS: tests never depend on the network.
+    .overrideProvider(DNS_LOOKUP)
+    .useValue(fakeDnsLookup)
+    .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({
     logger: false,
   });

@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import { BrandMark } from '../components/BrandMark'
 
 /** Centered card used by the login and registration pages. */
 export function AuthLayout() {
@@ -6,7 +7,7 @@ export function AuthLayout() {
     <div className="auth">
       <div className="auth__card">
         <div className="auth__brand">
-          <span className="sidebar__logo" aria-hidden="true" />
+          <BrandMark />
           Production Monitoring
         </div>
         <Outlet />

@@ -6,7 +6,7 @@ export const ADMIN = { id: 1, email: 'admin@test.local', fullName: 'Asha Admin',
 export const DEV = { id: 2, email: 'dev@test.local', fullName: 'Dev Kumar', role: 'DEVELOPER' }
 
 /** Renders UI with a fake auth context and router. `routes` adds extra paths to land on. */
-export function renderWithAuth(ui, { auth = {}, path = '/', routes = [] } = {}) {
+export function renderWithAuth(ui, { auth = {}, path = '/', routePath = '*', routes = [] } = {}) {
   const value = {
     status: 'authenticated',
     user: ADMIN,
@@ -19,7 +19,7 @@ export function renderWithAuth(ui, { auth = {}, path = '/', routes = [] } = {}) 
     <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="*" element={ui} />
+          <Route path={routePath} element={ui} />
           {routes.map(([p, el]) => (
             <Route key={p} path={p} element={el} />
           ))}

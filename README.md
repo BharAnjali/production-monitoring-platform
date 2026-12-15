@@ -2,13 +2,13 @@
 
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 2 (database schema and authentication) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+> Status: **Phase 3 (service management) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
 ## Tech stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19, Vite, React Router, Axios, Recharts, plain CSS (design tokens) |
+| Frontend | React 19, Vite, React Router, Axios, Recharts, plain CSS with design tokens, Atkinson Hyperlegible Next (self-hosted) |
 | Backend | Node.js, NestJS 12 (TypeScript, ESM), TypeORM, MySQL 8, class-validator, Helmet, Swagger |
 | Testing | Vitest (backend and frontend), Supertest, React Testing Library |
 | Tooling | oxlint, Prettier, Git; Docker and GitHub Actions in Phase 7 |
@@ -49,7 +49,7 @@ cp .env.example .env      # set DB_USERNAME / DB_PASSWORD, JWT_ACCESS_SECRET, SE
 npm install
 npm run db:check          # verifies the MySQL credentials
 npm run migration:run     # creates the tables
-npm run seed              # dev users: admin@pmp.local, dev@pmp.local, oncall@pmp.local
+npm run seed              # dev users (admin@pmp.local, dev@pmp.local, oncall@pmp.local) + 6 services
 npm run start:dev         # http://localhost:3000
 ```
 
@@ -104,6 +104,14 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 Open http://localhost:5173 and sign in as `admin@pmp.local` or `dev@pmp.local`. The password is `SEED_DEFAULT_PASSWORD` in `backend/.env`. Admins see the **Users** page; developers do not, and the API refuses them (403) either way.
 
 Sessions use HttpOnly cookies: a 15-minute access token and a 7-day rotating refresh token. The app never stores tokens in `localStorage`. Details: [ARCHITECTURE.md](ARCHITECTURE.md#adr-008-authentication-design).
+
+## Services
+
+Admins register the services to watch: a name (unique per environment), an environment (Production, Staging, Development), the URL to check, and an optional description. Developers can view everything but not change it. The list shows the worst health first.
+
+**URLs are checked for SSRF.** The server refuses URLs that point to localhost, private networks or cloud metadata, including public-looking names that resolve to them. See [ADR-009](ARCHITECTURE.md#adr-009-ssrf-protection-for-monitored-urls). `MONITOR_ALLOW_PRIVATE_TARGETS=true` lifts this for a local demo only.
+
+Deleting a service is a soft delete (its history stays), and it is refused while the service has an unresolved incident.
 
 ## API examples
 

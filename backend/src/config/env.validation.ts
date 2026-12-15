@@ -106,6 +106,16 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   GLOBAL_THROTTLE_LIMIT: number = 100;
+
+  // --- Monitoring -------------------------------------------------------
+
+  /**
+   * DANGER: allows monitoring URLs on private/internal networks (localhost,
+   * 10.x, 169.254.169.254, ...). Only for a local demo; never in production.
+   */
+  @Transform(({ obj, key }) => toBool((obj as Record<string, unknown>)[key]))
+  @IsBoolean()
+  MONITOR_ALLOW_PRIVATE_TARGETS: boolean = false;
 }
 
 function toBool(value: unknown): unknown {

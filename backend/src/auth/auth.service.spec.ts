@@ -105,6 +105,7 @@ describe('AuthService', () => {
     it('always creates a DEVELOPER', async () => {
       const { svc, users } = setup();
       users.create.mockResolvedValue({ ...activeUser });
+      users.recordLogin.mockResolvedValue(new Date());
       await svc.register(
         { email: 'a@b.c', fullName: 'A', password: 'Abcdefgh12' },
         {},
