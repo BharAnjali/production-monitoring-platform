@@ -230,3 +230,12 @@ Rows created before this fix keep their shifted values. On a development machine
 - **Operations without a server shell** (Render free has none): migrations run in `start:render` before the app starts. `user:create-admin` and `seed:demo` run from a laptop with the hosted database's settings exported. The migration CLI no longer requires `JWT_ACCESS_SECRET`. Every script loads `.env` only if it exists (`--env-file-if-exists`), so CI and hosts use real environment variables.
 - **CI** (`.github/workflows/ci.yml`): backend lint, typecheck, unit, e2e against a MySQL 8.4 service container **deliberately set to a non-UTC zone** (Asia/Kolkata) to prove ADR-013, then build. Frontend lint, tests and build.
 - **TiDB compatibility** is verified against the real cluster by running the migrations and the full e2e suite there (DEPLOYMENT.md, step 2). TiDB documents generated-column indexes as supported. Adding *stored* generated columns with `ALTER TABLE` is not supported in TiDB, and our migrations only create them in `CREATE TABLE`. Foreign keys became GA in TiDB 8.5; integrity does not depend on them alone (soft deletes, guards in the services).
+
+### ADR-017: Locking reads for every check-then-write (MySQL and TiDB)
+Running the full e2e suite on **TiDB v8.5.3** (116/117 on the first run) exposed a real portability bug: two admins demoting each other at the same moment **both succeeded on TiDB**, leaving zero admins.
+
+**Cause:** `update()` locked the admin rows with `SELECT … FOR UPDATE`, then counted the remaining admins with a **plain** read. A plain read uses the transaction's snapshot. **MySQL** takes that snapshot at the first plain read (after the lock wait), so it saw the other admin's committed demotion. **TiDB** takes it when the transaction **starts**, so after waiting it still saw the other admin as active.
+
+**Rule:** any read that a write decision depends on, inside a transaction, is a **locking read** (`setLock('pessimistic_write')`), because locking reads return the latest committed rows on both engines. Applied to the last-admin count (`UsersService`) and the open-incident check before deleting a service (`ServicesService`); every other check already used a locking read or a conditional `UPDATE … WHERE`.
+
+**Verified:** TiDB race test 3/3 after the fix, both delete-guard tests on TiDB, full suite 117/117 on MySQL.

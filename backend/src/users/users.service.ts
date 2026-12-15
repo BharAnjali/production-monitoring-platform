@@ -240,10 +240,16 @@ export class UsersService {
     manager: EntityManager,
     excludingId: number,
   ) {
-    // Admin rows are already locked by update(), so this count cannot go stale.
+    // A LOCKING read on purpose. A plain read would use the transaction's
+    // snapshot: MySQL takes it at the first plain read (after our lock wait),
+    // but TiDB takes it when the transaction starts, so after waiting for
+    // another admin's change it would still see that admin as active and
+    // allow both demotions (zero admins). Locking reads always see the latest
+    // committed rows on both. The rows are already ours, so no deadlock.
     const others = await manager
       .getRepository(User)
       .createQueryBuilder('u')
+      .setLock('pessimistic_write')
       .where('u.role = :role AND u.isActive = true AND u.id <> :id', {
         role: UserRole.Admin,
         id: excludingId,
