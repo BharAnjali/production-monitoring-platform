@@ -36,6 +36,13 @@
   --none: #7c847e;
   --none-wash: #eceeea;
 
+  /* Severity is ordered, so it gets one ordinal ink ramp (validated with the
+     dataviz script: monotone lightness, visible steps, light end >= 2:1). */
+  --sev-low: #a6aea5;
+  --sev-medium: #7c847d;
+  --sev-high: #4f5751;
+  --sev-critical: #1a1d1b;
+
   --radius-sm: 4px;
   --radius: 6px;
   --space-1: 4px;

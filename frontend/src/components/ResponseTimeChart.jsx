@@ -26,7 +26,11 @@ export function ResponseTimeChart({ points, bucketSeconds, degradedMs, hours }) 
   const fmt = hours > 24 ? dayTimeFmt : timeFmt
   const data = points.map((p) => ({ ...p, ts: Date.parse(p.t) }))
   const failed = data.filter((p) => p.down > 0)
-  const maxY = Math.max(degradedMs ?? 0, ...data.map((p) => p.avgResponseMs ?? 0))
+  const dataMax = Math.max(0, ...data.map((p) => p.avgResponseMs ?? 0))
+  // Draw the "slow" line only when the data gets near it. Otherwise a fast
+  // service (say 120 ms against a 2 s line) is squashed flat at the bottom.
+  const showThreshold = Boolean(degradedMs) && dataMax >= degradedMs * 0.5
+  const maxY = showThreshold ? Math.max(dataMax, degradedMs) * 1.1 : dataMax * 1.25
   const bucketMs = bucketSeconds * 1000
   // Each point is a bucket START; the axis must reach the END of the last
   // bucket, or the newest bucket (where current failures are) has no width.
@@ -37,7 +41,10 @@ export function ResponseTimeChart({ points, bucketSeconds, degradedMs, hours }) 
       <div className="chart__legend" aria-hidden="true">
         <span className="chart__key chart__key--line">Average response time</span>
         {failed.length > 0 && <span className="chart__key chart__key--fail">Period with failed checks</span>}
-        {degradedMs && <span className="chart__key chart__key--threshold">Slow above {formatMs(degradedMs)}</span>}
+        {showThreshold && <span className="chart__key chart__key--threshold">Slow above {formatMs(degradedMs)}</span>}
+        {degradedMs && !showThreshold && dataMax > 0 && (
+          <span className="chart__note">Well under the {formatMs(degradedMs)} slow threshold</span>
+        )}
       </div>
       <div className="chart__plot">
         <ResponsiveContainer width="100%" height="100%">
@@ -57,7 +64,7 @@ export function ResponseTimeChart({ points, bucketSeconds, degradedMs, hours }) 
             />
             <YAxis
               width={56}
-              domain={[0, Math.ceil((maxY * 1.1) / 100) * 100 || 100]}
+              domain={[0, niceCeil(maxY) || 100]}
               tickFormatter={formatMs}
               tick={{ fill: css('--graphite'), fontSize: 12 }}
               axisLine={false}
@@ -74,8 +81,8 @@ export function ResponseTimeChart({ points, bucketSeconds, degradedMs, hours }) 
                 ifOverflow="hidden"
               />
             ))}
-            {degradedMs && (
-              <ReferenceLine y={degradedMs} stroke={css('--warn')} strokeDasharray="4 4" strokeWidth={1.5} ifOverflow="extendDomain" />
+            {showThreshold && (
+              <ReferenceLine y={degradedMs} stroke={css('--warn')} strokeDasharray="4 4" strokeWidth={1.5} ifOverflow="hidden" />
             )}
             <Tooltip
               content={<ChartTooltip fmt={fmt} />}
@@ -130,4 +137,12 @@ function IsolatedDot({ cx, cy, index, data }) {
     data[index + 1]?.avgResponseMs == null
   if (!isolated || cx == null || cy == null) return null
   return <circle cx={cx} cy={cy} r={3.5} fill="var(--ink)" stroke="var(--surface)" strokeWidth={2} />
+}
+
+/** Round an axis maximum up to a tidy number (1, 2 or 5 times a power of ten). */
+function niceCeil(v) {
+  if (v <= 0) return 0
+  const pow = 10 ** Math.floor(Math.log10(v))
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * pow >= v) return m * pow
+  return 10 * pow
 }

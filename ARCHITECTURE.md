@@ -51,7 +51,7 @@ The NestJS 12 scaffold included `@nestjs/observe` (a hosted telemetry SaaS) and 
 | ServicesModule, UrlSafetyModule | Monitored service CRUD, search, filters, stats, soft delete, SSRF-safe URL validation | 3 ✅ |
 | MonitoringModule, HealthChecksModule | Scheduled checks, DB leases, thresholds, history, summary and series, retention | 4 ✅ |
 | IncidentsModule, AlertsModule, AuditLogsModule | Detection, deduplication, lifecycle, notes, timeline, acknowledgement | 5 ✅ |
-| AnalyticsModule, ReportsModule | Aggregations, dashboard, CSV reports | 6 |
+| AnalyticsModule, ReportsModule | Aggregations, dashboard, reports, CSV export | 6 ✅ |
 
 
 ## Data model (Phase 2)
@@ -190,3 +190,43 @@ Found during the Phase 5 browser review: a new incident showed "opened in 5 hour
 Fix: `utcMysqlDriver` (passed as TypeORM's `driver` option) runs `SET time_zone = '+00:00'` on every pooled connection the moment it is created, before any query. The app is now correct whatever the server's zone is, without changing global MySQL settings that other applications share. Regression tests assert the session zone is UTC and that DB-defaulted timestamps equal "now".
 
 Rows created before this fix keep their shifted values. On a development machine, reseed (see the README).
+
+### ADR-014: Analytics, reports and CSV
+- **Only live aggregation:** every dashboard and report figure is a SQL aggregate over `services`, `health_checks`, `incidents` and `alerts`. Nothing is hardcoded, cached or pre-computed, and deleted services are excluded. The e2e tests check every number against hand-computed fixtures.
+- **Definitions:**
+  - **uptime** = (up + slow) / all checks;
+  - **average response** = successful checks only (a 503 in 30 ms isn't "fast");
+  - **MTTA** = alert acknowledged − incident opened;
+  - **MTTR** = resolved − opened, over incidents resolved or acknowledged within the window;
+  - **p95** = smallest value with `CUME_DIST() ≥ 0.95` per service (MySQL 8 window function).
+- **The reader's calendar, UTC storage:** the dashboard sends `tzOffsetMinutes` (from `getTimezoneOffset`), and incidents are bucketed with `DATE(created_at + INTERVAL offset MINUTE)`. Reports take `[from, to)` as ISO-8601 **with offset** (`2026-12-15T00:00:00+05:30`), so "Yesterday" means the reader's yesterday. Limitation: a fixed offset ignores a DST change inside the window. Windows are capped at 92 days, and report endpoints are throttled to 30/min.
+- **CSV** (`reports/csv.ts`): RFC 4180 quoting, CRLF, a UTF-8 BOM for Excel, ISO-8601 UTC timestamps. **Formula injection** is neutralised: cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading apostrophe, because service names and titles are user-provided. Numbers stay numeric. Sent with `Content-Disposition: attachment` and `Cache-Control: no-store`; the frontend downloads it through the authenticated Axios client as a blob.
+- **Charts** (dataviz guidance):
+  - headline numbers are **stat tiles**, not charts;
+  - the incident trend is a **stacked bar** with severity on an **ordinal ink ramp** (`--sev-low … --sev-critical`, validated: monotone lightness, visible steps, light end ≥ 2:1). Red stays reserved for health state;
+  - slowest services are **ranked horizontal bars** in plain HTML, with the "slow" threshold marked and bars past it in the warn color;
+  - the failures table is the table view.
+- **Bundle:** chart components are lazy-loaded (`React.lazy`), so Recharts (~113 kB gzipped) loads only when a chart is shown. The Vite chunk-size warning is gone.
+- **Precision note:** `resolved_at`, `recovered_at` and `acknowledged_at` are `DATETIME` (whole seconds) while `created_at` is `DATETIME(6)`, so durations can be under-reported by less than 1 s.
+
+### ADR-015: Brand and shell
+- **Logo** (`LogoMark`, `public/favicon.svg`, `docs/brand/logo-mark.svg`): the product's three status shapes (healthy circle, degraded diamond, unhealthy triangle) rise diagonally inside an ink tile, a signal escalating. It is monochrome on purpose, because color in this product only ever means a service's state. The wordmark reads "Production Monitoring / Incident intelligence". It replaced Vite's default purple favicon.
+- **Navigation** is grouped by the reader's job (Monitor, Respond, Analyze, Admin) with custom 18 px line icons of equal weight. The active item gets an ink edge bar. The user block has an initials avatar and an icon-only sign-out button with an accessible label.
+- **Sign-in** is a split screen: an ink brand panel with a plain headline and the **status legend**, so users learn the visual language before the first dashboard, next to the form. There are no numbers on this screen, because nothing there is live data. Below 900 px the panel is hidden and the logo sits above the form.
+- **Dashboard hero:** `StatusBanner` sums up the worst current state in one sentence from the overview API (ok / warn / fail), with "View incidents" when incidents are active. It is the most characteristic element of a monitoring product.
+- **Mobile:** the sidebar becomes a sticky top bar (logo mark, scrollable icon nav, avatar actions). Banners, tiles and timelines stack.
+- **Dev note:** after large stylesheet rewrites the Vite dev server once kept serving a stale `index.css` (its watcher missed the change; production builds were unaffected). `touch src/index.css` forces a reload.
+
+### ADR-016: Free hosting, a sleeping server and a read-only demo
+- **Topology:** Vercel (static React) → Vercel rewrite of `/api/*`, `/health`, `/ready` → Render free web service (NestJS: API + in-process scheduler) → TiDB Cloud Starter over TLS. The rewrite keeps the browser on one origin, so the `SameSite=Strict` HttpOnly cookie model (ADR-008) is unchanged.
+- **Why not all on Vercel:** serverless functions can't host a 10-second scheduler, and Vercel's free scheduling runs at most every 15 minutes. **Why not Railway:** its free credit is too small to run all month. **Why TiDB:** it's MySQL-compatible, so there's no port, and the free tier throttles rather than bills (Aiven's free MySQL was retired).
+- **A sleeping host is by design** (the user's choice: no keep-awake pinger). Render sleeps after 15 minutes idle, so monitoring runs only while the demo is used. The engine needed nothing new to resume: every service is overdue, the lease claim picks them all up, and in-flight leases from a killed process expire on their own (ADR-011). Additions:
+  - **Streaks reset after a gap:** if a service's last check is older than 3 × the interval, its consecutive counters restart, so "3 failures in a row" never spans hours of sleep. Health status is kept: an UNHEALTHY service still needs real recoveries.
+  - `GET /monitoring/status` reports `startedAt`, and the dashboard states when monitoring last started.
+  - The client timeout is 70 s, and the full-page loader turns into "Waking up the server…" after 4 s.
+- **Read-only demo:** `DEMO_READONLY_EMAILS` marks accounts as `readOnly` (on login, `/auth/me` and every request). `ReadOnlyGuard` (a global guard after authentication) refuses any non-GET from them with 403, and the UI hides their action buttons. Public routes (login, refresh, logout) are unaffected. `seed:demo` refuses to create the demo account unless it is listed as read-only.
+- **Proxies:** `TRUST_PROXY=2` (Vercel + Render). Express then takes the client IP from the trusted part of `X-Forwarded-For`, so rate limits and audit logs see the real visitor; a client can't spoof it by adding its own header values. Covered by an e2e test.
+- **Database TLS:** `DB_SSL=true` → mysql2 `ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true }` using system CAs.
+- **Operations without a server shell** (Render free has none): migrations run in `start:render` before the app starts. `user:create-admin` and `seed:demo` run from a laptop with the hosted database's settings exported. The migration CLI no longer requires `JWT_ACCESS_SECRET`. Every script loads `.env` only if it exists (`--env-file-if-exists`), so CI and hosts use real environment variables.
+- **CI** (`.github/workflows/ci.yml`): backend lint, typecheck, unit, e2e against a MySQL 8.4 service container **deliberately set to a non-UTC zone** (Asia/Kolkata) to prove ADR-013, then build. Frontend lint, tests and build.
+- **TiDB compatibility** is verified against the real cluster by running the migrations and the full e2e suite there (DEPLOYMENT.md, step 2). TiDB documents generated-column indexes as supported. Adding *stored* generated columns with `ALTER TABLE` is not supported in TiDB, and our migrations only create them in `CREATE TABLE`. Foreign keys became GA in TiDB 8.5; integrity does not depend on them alone (soft deletes, guards in the services).

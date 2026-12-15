@@ -20,13 +20,18 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "typeorm": "node --env-file=.env node_modules/typeorm/cli.js -d dist/database/data-source.js",
+    "typeorm": "node --env-file-if-exists=.env node_modules/typeorm/cli.js -d dist/database/data-source.js",
     "migration:generate": "npm run build && npm run typeorm -- migration:generate",
     "migration:run": "npm run build && npm run typeorm -- migration:run",
     "migration:revert": "npm run build && npm run typeorm -- migration:revert",
     "migration:show": "npm run build && npm run typeorm -- migration:show",
-    "db:check": "node --env-file=.env scripts/db-check.mjs",
-    "seed": "npm run build && node --env-file=.env dist/database/seeds/seed.js"
+    "db:check": "node --env-file-if-exists=.env scripts/db-check.mjs",
+    "seed": "npm run build && node --env-file-if-exists=.env dist/database/seeds/seed.js",
+    "db:reset": "node --env-file-if-exists=.env scripts/db-reset.mjs",
+    "migration:run:prod": "node node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run",
+    "start:render": "npm run migration:run:prod && node dist/main.js",
+    "user:create-admin": "npm run build && node --env-file-if-exists=.env dist/database/cli/create-admin.js",
+    "seed:demo": "npm run build && node --env-file-if-exists=.env dist/database/seeds/demo-seed.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -66,5 +71,8 @@
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

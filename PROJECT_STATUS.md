@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 5 complete ✅ (on branch `feature/phase-5-incidents`, not yet committed). Next: Phase 6 (analytics and reports).
-**Last updated:** 2026-12-15 (Phase 5)
+**Current phase:** Phase 7 (deployment readiness, scoped for a free portfolio demo) complete on `feature/phase-7-deploy`, not yet committed. Next: deploy (DEPLOYMENT.md) and the portfolio site.
+**Last updated:** 2026-12-15 (Phase 6)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
 
@@ -13,9 +13,9 @@
 | 2 | Database schema + authentication | ✅ Complete (2026-12-15), merged to develop (PR #2) |
 | 3 | Service management | ✅ Complete (2026-12-15), merged to develop (PR #3) |
 | 4 | Monitoring engine | ✅ Complete (2026-12-15), merged to develop (PR #4) |
-| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15) |
-| 6 | Analytics and reports | ⏳ Not started |
-| 7 | Testing, Docker, CI, deployment readiness | ⏳ Not started |
+| 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15), merged to develop |
+| 6 | Analytics and reports | ✅ Complete (2026-12-15), merged to develop (PR #6) |
+| 7 | Deployment readiness (free demo hosting) | ✅ Complete (2026-12-15) |
 
 ## Phase 1 — Project setup
 
@@ -199,11 +199,83 @@ frontend: npm i react-router-dom axios recharts
 - Nav badges stayed stale after acknowledging → instant refresh event.
 - A selected segmented tab looked unselected on hover (CSS specificity).
 
+## Phase 6 — Analytics and reports
+
+### Implemented
+- **`AnalyticsModule`:** `GET /analytics/overview?hours=` (services by health and paused, checks and uptime and average response, active incidents by severity, opened/resolved, MTTA, MTTR), `GET /analytics/services?hours=` (per service, most failures first), `GET /analytics/incident-trend?days=&tzOffsetMinutes=` (per viewer-local day and severity, gap days included).
+- **`ReportsModule`:** `GET /reports/:type?from&to&format=json|csv` for `incident-summary`, `service-health`, `response-times` (p95 via `CUME_DIST`), `incident-severity`. `[from, to)` with offset, at most 92 days, throttled 30/min. CSV with safe quoting, BOM, formula-injection guard, attachment headers.
+- **Frontend:** Dashboard as home (stat tiles linked to their pages, 24 h / 7 d window, 60 s refresh, per-panel loading/empty/error states), lazy-loaded charts (incident trend: stacked bars with the validated ordinal ramp; slowest services: ranked bars with threshold), failures table; Reports page (4 report types, Today / Yesterday / 7 / 30 days / custom in local calendar, summary + preview table, CSV download through the authenticated client). Nav gains Dashboard (first) and Reports.
+- **Bundle split:** Recharts moved out of the main chunk; the Vite warning is gone.
+
+### Verification results
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 124/124 (11 CSV: quoting, BOM, CRLF, formula injection, numbers, dates) |
+| Backend e2e | ✅ 109/109 (10 new, all against hand-computed fixtures: overview, per-service stats, trend days, **time-zone day boundary (UTC vs IST)**, 4 report types, CSV headers/escaping/injection, window validation) |
+| Frontend tests | ✅ 111/111 (dashboard, reports incl. local-day ranges and CSV download, format helpers) |
+| Lint / typecheck / build | ✅ clean; no chunk warning |
+| Browser review (live data) | ✅ dashboard tiles/charts/table, reports preview (incident summary, response times with real p95); no console errors |
+
+### Bugs found and fixed
+- Test fixtures mixed millisecond offsets with whole-second columns, so durations came out 1 s short. Fixed by anchoring fixtures to one whole-second "now" (precision difference documented in ADR-014).
+- (Visible, not a code bug) Dev incident #1 predates ADR-013, so the dashboard shows a negative time to acknowledge and the report a negative duration for it. Clean data computes correctly (e2e).
+
+## UI and brand polish (between Phases 6 and 7)
+
+### Implemented
+- Logo mark + wordmark (`Logo`, `LogoMark`), new favicon (replaces Vite default), `theme-color` and description meta, `docs/brand/logo-mark.svg`.
+- Sidebar: grouped navigation (Monitor / Respond / Analyze / Admin), custom line icons (`Icon`), active edge bar, initials avatar, icon sign-out.
+- Sign-in / register: split layout with brand panel (headline, status-shape legend; no data), mobile fallback with logo.
+- Dashboard: `StatusBanner` hero (worst state first, real data, link to incidents).
+- Old shell/auth CSS removed (not overridden); mobile rules consolidated.
+- See ADR-015.
+
+### Verification
+| Check | Result |
+|---|---|
+| Frontend tests | ✅ 115/115 (4 new StatusBanner cases) |
+| Lint / build | ✅ clean |
+| Browser (desktop + 390 px frames) | ✅ dashboard, sign-in, register, incident detail; no console errors |
+
+- Dev database reset (user-approved) with the new guarded `npm run db:reset -- --confirm <db>`: refuses production and needs the exact name. Verified afterwards: 0 rows with future timestamps, and the live engine re-opened the echo-failing incident with a correct `created_at`.
+- README screenshots (`docs/screenshots/`) taken from the clean data.
+- Response-time chart: the axis now fits the data; the "slow" line is drawn only when the data comes within 50% of it (fast services were flattened against the bottom).
+
+### Issues found and fixed
+- The Vite dev server served a stale stylesheet (watcher missed the rewrite) → `touch` forced a reload; documented in ADR-015.
+- Sign-in copy wrapped too narrowly, cramped card heading, banner icon wrapping on mobile → fixed after screenshots.
+
+## Phase 7 — Deployment readiness (scoped with the user)
+
+Target (user decision): free hosting on **Vercel + Render + TiDB Cloud Starter**, **no keep-awake pinger**, so monitoring runs only while the demo is used. Docker, Playwright and multi-instance hardening were dropped as unnecessary for a portfolio demo.
+
+### Implemented
+- **Backend:** `DB_SSL` (verified TLS), `TRUST_PROXY` (real client IP behind proxies), `DEMO_READONLY_EMAILS` + `DemoPolicy` + global `ReadOnlyGuard` (`readOnly` on login and `/me`), streak reset after gaps (`STALE_AFTER_INTERVALS = 3`), `startedAt` in monitoring status, migration CLI without the JWT secret.
+- **Scripts:** `--env-file-if-exists` everywhere; `migration:run:prod`, `start:render`, `user:create-admin` (password from env, policy-checked), `seed:demo` (production-safe, refuses unless the demo account is read-only; no synthetic history); shared demo data (`seeds/demo-data.ts`).
+- **Frontend:** 70 s client timeout; "Waking up the server…" after 4 s; demo-login helper on sign-in (`VITE_DEMO_*`); "Read-only demo" pill; actions hidden for read-only users; dashboard note on when monitoring started.
+- **Config:** `frontend/vercel.json` (API rewrites, SPA fallback, immutable asset caching), `render.yaml` (free plan, Singapore, migrations on start, health check, secrets via dashboard), `.nvmrc` + `engines`, `.github/workflows/ci.yml`, `DEPLOYMENT.md`, env examples, ADR-016.
+
+### Verification
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 133/133 (read-only guard, demo flag) |
+| Backend e2e | ✅ 117/117, also run **with no .env file** as in CI (8 new: demo read-only end to end with nothing written, case-insensitive matching, real client IP through 2 proxies, streak reset after a 1 h gap vs a recent streak, startedAt) |
+| Frontend tests | ✅ 117/117 (waking message, read-only incident page) |
+| Lint / typecheck / builds | ✅ clean |
+| Safety checks of CLI scripts | ✅ create-admin (bad email, weak password) and seed:demo (no --confirm, demo not read-only) refuse before touching the database |
+| Migration CLI without .env or JWT secret | ✅ |
+| `ci.yml`, `render.yaml`, `vercel.json` | ✅ parse |
+| TiDB itself | ⏳ run DEPLOYMENT.md step 2 once the cluster exists |
+
+### Found and fixed while writing the guide
+- A local `DB_SOCKET_PATH` from `.env` would have silently overridden the TiDB host → the guide sets it to empty explicitly.
+- The migration CLI demanded `JWT_ACCESS_SECRET` → it now uses a placeholder.
+
 ## Known issues
-- **Dev data created before ADR-013** (users, services, incident #1, audit rows) still has `created_at`/`updated_at` 5½ h in the future. New rows are correct. Fix by reseeding the dev database (user's choice).
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Phase 6:** dashboard (counts, health split, average response time, incidents by severity, incident trend, per-service failure stats; MySQL aggregation only; loading, empty and error states), reports (daily and weekly incident summaries, service health, response time, severity) with CSV export. Code-split Recharts.
-- Phase 7: production admin bootstrap command; Redis throttler storage; `trust proxy`; Playwright tests in CI; Docker (MySQL container in UTC).
-- Git: Phase 5 work is uncommitted on `feature/phase-5-incidents`. Commit only when the user asks, with no AI co-author lines.
+- **Deploy** following DEPLOYMENT.md (the user creates the TiDB, Render and Vercel accounts), including step 2 (e2e against TiDB). Then put the live URL in the README.
+- Make the GitHub repo **public** for the portfolio (the CI badge and screenshots render only for public repos). The user decides.
+- Portfolio website (a separate project) linking to this demo.
+- Git: Phase 7 is uncommitted on `feature/phase-7-deploy`. Commit only when the user asks, with no AI co-author lines.

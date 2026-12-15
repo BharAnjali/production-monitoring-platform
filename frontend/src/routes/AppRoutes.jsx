@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '../layouts/AppLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AlertsPage } from '../pages/AlertsPage'
+import { DashboardPage } from '../pages/DashboardPage'
+import { ReportsPage } from '../pages/ReportsPage'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
 import { IncidentDetailPage } from '../pages/IncidentDetailPage'
 import { IncidentsPage } from '../pages/IncidentsPage'
@@ -15,7 +17,6 @@ import { SystemStatusPage } from '../pages/SystemStatusPage'
 import { UsersPage } from '../pages/UsersPage'
 import { GuestOnlyRoute, ProtectedRoute, RoleRoute } from './ProtectedRoute'
 
-// Dashboard and Reports are added in Phase 6.
 export function AppRoutes() {
   return (
     <Routes>
@@ -28,7 +29,9 @@ export function AppRoutes() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/services" replace />} />
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
           <Route path="/services" element={<ServicesPage />} />
           <Route path="/services/:id" element={<ServiceDetailPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />

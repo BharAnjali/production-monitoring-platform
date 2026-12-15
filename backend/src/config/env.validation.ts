@@ -189,6 +189,30 @@ export class EnvironmentVariables {
   @Transform(({ obj, key }) => toBool((obj as Record<string, unknown>)[key]))
   @IsBoolean()
   INCIDENT_AUTO_RESOLVE: boolean = true;
+
+  // --- Hosting ------------------------------------------------------------
+
+  /** Encrypt the MySQL connection (required by hosted databases such as TiDB Cloud). */
+  @Transform(({ obj, key }) => toBool((obj as Record<string, unknown>)[key]))
+  @IsBoolean()
+  DB_SSL: boolean = false;
+
+  /**
+   * How many reverse proxies sit in front of the app (Express "trust proxy").
+   * Needed so rate limits and audit logs see the real client IP instead of
+   * the proxy's. Empty = no proxy (local development).
+   */
+  @IsString()
+  @IsOptional()
+  TRUST_PROXY?: string;
+
+  /**
+   * Comma-separated emails of public demo accounts. They can read everything
+   * but every change (POST/PATCH/PUT/DELETE) is refused with 403.
+   */
+  @IsString()
+  @IsOptional()
+  DEMO_READONLY_EMAILS?: string;
 }
 
 function toBool(value: unknown): unknown {

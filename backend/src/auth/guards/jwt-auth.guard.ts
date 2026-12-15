@@ -9,6 +9,7 @@ import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
 import { UsersService } from '../../users/users.service.js';
 import { ACCESS_COOKIE } from '../auth-cookies.js';
+import { DemoPolicy } from '../demo-policy.js';
 import type { AuthUser } from '../auth.types.js';
 import { TokenService } from '../token.service.js';
 
@@ -23,6 +24,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: TokenService,
     private readonly users: UsersService,
+    private readonly demo: DemoPolicy,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -47,6 +49,7 @@ export class JwtAuthGuard implements CanActivate {
       email: user.email,
       fullName: user.fullName,
       role: user.role,
+      readOnly: this.demo.isReadOnly(user.email),
     };
     return true;
   }

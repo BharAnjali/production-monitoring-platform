@@ -6,6 +6,8 @@ export type AuthUser = {
   email: string;
   fullName: string;
   role: UserRole;
+  /** Public demo account: may read everything, change nothing. */
+  readOnly: boolean;
 };
 
 export type AccessTokenPayload = { sub: number };

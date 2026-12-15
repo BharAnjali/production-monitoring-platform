@@ -97,6 +97,16 @@ describe('IncidentDetailPage', () => {
     expect(screen.getByText('Acknowledged by Dev Kumar')).toBeInTheDocument()
   })
 
+  it('read-only demo accounts see no actions', async () => {
+    incidentsApi.get.mockResolvedValue(base)
+    renderWithAuth(<IncidentDetailPage />, { path: '/incidents/3', routePath: '/incidents/:id', auth: { user: { id: 9, fullName: 'Demo', role: 'DEVELOPER', readOnly: true } } })
+    await screen.findByRole('heading', { name: 'payments-api is unhealthy' })
+    expect(screen.queryByRole('button', { name: 'Acknowledge alert' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start investigating' })).toBeNull()
+    expect(screen.queryByLabelText('Add a note')).toBeNull()
+    expect(screen.getByText(/read-only demo account/)).toBeInTheDocument()
+  })
+
   it('a resolved incident shows how it was resolved and offers no triage', async () => {
     render({ ...base, status: 'RESOLVED', resolvedAt: new Date(now - 60_000).toISOString(), resolutionType: 'AUTO_RECOVERY', alert: { ...base.alert, status: 'RESOLVED' } })
     expect(await screen.findByText(/Resolved automatically/)).toBeInTheDocument()

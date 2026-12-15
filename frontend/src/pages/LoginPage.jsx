@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import { FormField } from '../components/FormField'
 import { useAuth } from '../hooks/useAuth'
+import { DEMO } from '../utils/demo'
 import { validateEmail } from '../utils/validation'
 
 export function LoginPage() {
@@ -39,6 +40,7 @@ export function LoginPage() {
   return (
     <form onSubmit={onSubmit} noValidate>
       <h1 className="auth__title">Sign in</h1>
+      <p className="muted auth__subtitle">Use the account your admin created for you.</p>
       {submitError && (
         <p role="alert" className="alert alert--error">
           {submitError}
@@ -57,9 +59,25 @@ export function LoginPage() {
       <button className="btn btn--primary btn--block" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
-      <p className="auth__footer muted">
-        No account? <Link to="/register">Create one</Link>
-      </p>
+      {!DEMO.enabled && (
+        <p className="auth__footer muted">
+          No account? <Link to="/register">Create one</Link>
+        </p>
+      )}
+      {DEMO.enabled && DEMO.email && (
+        <div className="demo-box">
+          <p>
+            <strong>Just looking around?</strong> Use the read-only demo account: <code>{DEMO.email}</code>
+          </p>
+          <button
+            type="button"
+            className="btn btn--block"
+            onClick={() => setForm({ email: DEMO.email, password: DEMO.password })}
+          >
+            Fill in the demo login
+          </button>
+        </div>
+      )}
     </form>
   )
 }

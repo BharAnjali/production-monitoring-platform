@@ -1,8 +1,30 @@
 # Production Monitoring & Incident Intelligence Platform
 
+<img src="docs/brand/logo-mark.svg" alt="" width="48" height="48">
+
 An internal platform for development teams to monitor the availability and response time of their services, detect incidents automatically from repeated failures, manage alerts, investigate incidents with a full timeline, and analyze reliability over time.
 
-> Status: **Phase 5 (incidents and alerts) complete.** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+[![CI](https://github.com/BharAnjali/production-monitoring-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/BharAnjali/production-monitoring-platform/actions/workflows/ci.yml)
+
+> Status: **Phase 7 (deployment readiness) complete.** Live demo: _add your Vercel URL here after deploying_ (read-only demo login is shown on the sign-in page). See [PROJECT_STATUS.md](PROJECT_STATUS.md) for progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
+
+## Live demo and hosting
+
+Hosted for free: **Vercel** (frontend) → **Render** (NestJS API + scheduler) → **TiDB Cloud Starter** (MySQL-compatible). Step-by-step guide: [DEPLOYMENT.md](DEPLOYMENT.md).
+
+The free backend sleeps when nobody is using it, so monitoring runs **while the demo is in use**. The first visit takes up to a minute to wake the server (the app says so), and the dashboard shows when monitoring last started. The public demo account is **read-only**: the server refuses every change from it.
+
+## Screenshots
+
+| Dashboard | Services |
+|---|---|
+| ![Dashboard: status banner, live counts, uptime, incident trend and slowest services](docs/screenshots/dashboard.jpg) | ![Services list: worst health first, environment tabs and a heartbeat strip of the last 30 checks](docs/screenshots/services.jpg) |
+| **Service history** | **Incident** |
+| ![Service page: uptime, response time percentiles, response-time chart and check log](docs/screenshots/service-history.jpg) | ![Incident opened automatically, with alert acknowledgement, triage and timeline](docs/screenshots/incident.jpg) |
+
+![Sign-in with the status-shape legend](docs/screenshots/sign-in.jpg)
+
+Real data from a local run: the seed services point at public test endpoints (`httpbin.org/status/503` always fails, `/delay/3` is always slow), and the monitoring engine opened the incident by itself.
 
 ## Tech stack
 
@@ -72,7 +94,7 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 
 | URL | Purpose |
 |---|---|
-| http://localhost:5173 | Web app |
+| http://localhost:5173 | Web app (opens on the dashboard) |
 | http://localhost:3000/health | Liveness probe |
 | http://localhost:3000/ready | Readiness probe (checks MySQL) |
 | http://localhost:3000/docs | Swagger / OpenAPI documentation |
@@ -87,6 +109,10 @@ The Vite dev server proxies `/api`, `/health` and `/ready` to the backend, so th
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests against `production_monitoring_test` (rebuilt from migrations on every run) |
 | `npm run seed` | Development users (refuses to run when `NODE_ENV=production`; safe to re-run) |
+| `npm run migration:run:prod` | Apply migrations without a `.env` file (used on Render at startup) |
+| `npm run user:create-admin -- --email … --name …` | Create an admin on any database; password from `ADMIN_PASSWORD` |
+| `npm run seed:demo -- --confirm` | Public demo account (must be in `DEMO_READONLY_EMAILS`) + demo services; allowed in production |
+| `npm run db:reset -- --confirm <db-name>` | **Deletes all data**, re-runs migrations and the seed (development only; needs the exact database name) |
 | `npm run lint` / `npm run typecheck` | Lint / type-check |
 | `npm run db:check` | Check MySQL connectivity |
 | `npm run migration:generate -- src/database/migrations/<Name>` | Generate a migration from entity changes |
@@ -134,6 +160,16 @@ When a service becomes unhealthy, an incident and an alert open automatically. T
 - **Resolve** the incident, with a note.
 
 If a service recovers before anyone has touched its incident, the incident closes itself (`INCIDENT_AUTO_RESOLVE`). While someone is investigating, recovery is only recorded and the person decides. Each incident has a full timeline. See [ADR-012](ARCHITECTURE.md#adr-012-incident-lifecycle).
+
+## Dashboard and reports
+
+The **dashboard** (home page) shows:
+- what's wrong right now: services by health and active incidents;
+- the last 24 hours or 7 days: uptime, average response time, incidents, and mean time to acknowledge and to resolve;
+- incidents per day for 14 days, in your time zone;
+- the slowest services and failures by service.
+
+**Reports:** incident summary, service health, response times (including p95) and severity, for today, yesterday, the last 7 or 30 days, or a custom range. Preview in the browser, or download as CSV. CSV cells are protected against spreadsheet formula injection. See [ADR-014](ARCHITECTURE.md#adr-014-analytics-reports-and-csv).
 
 ## API examples
 
