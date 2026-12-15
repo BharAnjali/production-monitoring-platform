@@ -8,7 +8,9 @@ services:
     plan: free
     region: singapore            # same region as the TiDB cluster
     rootDir: backend
-    buildCommand: npm ci && npm run build
+    # NODE_ENV=production makes `npm ci` skip devDependencies, but the build
+    # needs the Nest CLI and TypeScript (devDependencies): include them here.
+    buildCommand: npm ci --include=dev && npm run build
     # Applies pending migrations, then starts the API (and the scheduler).
     startCommand: npm run start:render
     healthCheckPath: /health
