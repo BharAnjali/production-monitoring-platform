@@ -12,6 +12,19 @@ import type { EnvironmentVariables } from './config/env.validation.js';
 export function configureApp(app: INestApplication): void {
   const config = app.get(ConfigService<EnvironmentVariables, true>);
 
+  // Behind Vercel + Render, the client IP is in X-Forwarded-For. Trusting the
+  // configured number of proxy hops makes req.ip the real client (rate limits
+  // and audit logs), without trusting headers a client could forge.
+  const trustProxy = config.get('TRUST_PROXY', { infer: true });
+  if (trustProxy) {
+    const hops = Number(trustProxy);
+    (
+      app.getHttpAdapter().getInstance() as {
+        set: (k: string, v: unknown) => void;
+      }
+    ).set('trust proxy', Number.isInteger(hops) ? hops : trustProxy);
+  }
+
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({

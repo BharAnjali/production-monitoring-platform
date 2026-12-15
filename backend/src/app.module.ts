@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditLogsModule } from './audit-logs/audit-logs.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
+import { ReadOnlyGuard } from './auth/guards/read-only.guard.js';
 import { RolesGuard } from './auth/guards/roles.guard.js';
 import { EnvironmentVariables, validateEnv } from './config/env.validation.js';
 import { buildTypeOrmOptions } from './database/typeorm.options.js';
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module.js';
           DB_PASSWORD: config.get('DB_PASSWORD', { infer: true }),
           DB_NAME: config.get('DB_NAME', { infer: true }),
           DB_SOCKET_PATH: config.get('DB_SOCKET_PATH', { infer: true }),
+          DB_SSL: config.get('DB_SSL', { infer: true }),
         }),
         autoLoadEntities: true, // entities registered via forFeature() in each module
         retryAttempts: 3,
@@ -76,6 +78,7 @@ import { UsersModule } from './users/users.module.js';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: ReadOnlyGuard }, // demo accounts: GET only
   ],
 })
 export class AppModule {}

@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 6 complete and merged; brand/UI polish done on `feature/ui-brand-polish` (not yet committed). Next: Phase 7 (testing, Docker, CI, deployment readiness).
+**Current phase:** Phase 7 (deployment readiness, scoped for a free portfolio demo) complete on `feature/phase-7-deploy`, not yet committed. Next: deploy (DEPLOYMENT.md) and the portfolio site.
 **Last updated:** 2026-12-15 (Phase 6)
 
 > New session? Read this file and ARCHITECTURE.md, then inspect the code before changing anything. Never re-implement what is listed as done.
@@ -15,7 +15,7 @@
 | 4 | Monitoring engine | ✅ Complete (2026-12-15), merged to develop (PR #4) |
 | 5 | Incidents, alerts, audit | ✅ Complete (2026-12-15), merged to develop |
 | 6 | Analytics and reports | ✅ Complete (2026-12-15), merged to develop (PR #6) |
-| 7 | Testing, Docker, CI, deployment readiness | ⏳ Not started |
+| 7 | Deployment readiness (free demo hosting) | ✅ Complete (2026-12-15) |
 
 ## Phase 1 — Project setup
 
@@ -245,9 +245,37 @@ frontend: npm i react-router-dom axios recharts
 - The Vite dev server served a stale stylesheet (watcher missed the rewrite) → `touch` forced a reload; documented in ADR-015.
 - Sign-in copy wrapped too narrowly, cramped card heading, banner icon wrapping on mobile → fixed after screenshots.
 
+## Phase 7 — Deployment readiness (scoped with the user)
+
+Target (user decision): free hosting on **Vercel + Render + TiDB Cloud Starter**, **no keep-awake pinger**, so monitoring runs only while the demo is used. Docker, Playwright and multi-instance hardening were dropped as unnecessary for a portfolio demo.
+
+### Implemented
+- **Backend:** `DB_SSL` (verified TLS), `TRUST_PROXY` (real client IP behind proxies), `DEMO_READONLY_EMAILS` + `DemoPolicy` + global `ReadOnlyGuard` (`readOnly` on login and `/me`), streak reset after gaps (`STALE_AFTER_INTERVALS = 3`), `startedAt` in monitoring status, migration CLI without the JWT secret.
+- **Scripts:** `--env-file-if-exists` everywhere; `migration:run:prod`, `start:render`, `user:create-admin` (password from env, policy-checked), `seed:demo` (production-safe, refuses unless the demo account is read-only; no synthetic history); shared demo data (`seeds/demo-data.ts`).
+- **Frontend:** 70 s client timeout; "Waking up the server…" after 4 s; demo-login helper on sign-in (`VITE_DEMO_*`); "Read-only demo" pill; actions hidden for read-only users; dashboard note on when monitoring started.
+- **Config:** `frontend/vercel.json` (API rewrites, SPA fallback, immutable asset caching), `render.yaml` (free plan, Singapore, migrations on start, health check, secrets via dashboard), `.nvmrc` + `engines`, `.github/workflows/ci.yml`, `DEPLOYMENT.md`, env examples, ADR-016.
+
+### Verification
+| Check | Result |
+|---|---|
+| Backend unit tests | ✅ 133/133 (read-only guard, demo flag) |
+| Backend e2e | ✅ 117/117, also run **with no .env file** as in CI (8 new: demo read-only end to end with nothing written, case-insensitive matching, real client IP through 2 proxies, streak reset after a 1 h gap vs a recent streak, startedAt) |
+| Frontend tests | ✅ 117/117 (waking message, read-only incident page) |
+| Lint / typecheck / builds | ✅ clean |
+| Safety checks of CLI scripts | ✅ create-admin (bad email, weak password) and seed:demo (no --confirm, demo not read-only) refuse before touching the database |
+| Migration CLI without .env or JWT secret | ✅ |
+| `ci.yml`, `render.yaml`, `vercel.json` | ✅ parse |
+| TiDB itself | ⏳ run DEPLOYMENT.md step 2 once the cluster exists |
+
+### Found and fixed while writing the guide
+- A local `DB_SOCKET_PATH` from `.env` would have silently overridden the TiDB host → the guide sets it to empty explicitly.
+- The migration CLI demanded `JWT_ACCESS_SECRET` → it now uses a placeholder.
+
 ## Known issues
 - After signing in, users return to the page they originally requested. If that was admin-only and they are a developer, they land on "Access denied" (standard behaviour; could redirect home instead).
 
 ## Pending / next
-- **Phase 7:** complete the test matrix (anything missing from §9/§14-J), Playwright browser tests, Dockerfiles + docker-compose (MySQL in UTC, migrations as a release step), GitHub Actions CI (lint, typecheck, unit, e2e with a MySQL service, build), production admin bootstrap command, Redis-backed throttling note, `trust proxy`, deployment guide.
-- Git: the UI polish is uncommitted on `feature/ui-brand-polish`. Commit only when the user asks, with no AI co-author lines.
+- **Deploy** following DEPLOYMENT.md (the user creates the TiDB, Render and Vercel accounts), including step 2 (e2e against TiDB). Then put the live URL in the README.
+- Make the GitHub repo **public** for the portfolio (the CI badge and screenshots render only for public repos). The user decides.
+- Portfolio website (a separate project) linking to this demo.
+- Git: Phase 7 is uncommitted on `feature/phase-7-deploy`. Commit only when the user asks, with no AI co-author lines.

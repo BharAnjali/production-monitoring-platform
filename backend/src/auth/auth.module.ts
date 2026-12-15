@@ -8,6 +8,7 @@ import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { RefreshToken } from './refresh-token.entity.js';
+import { DemoPolicy } from './demo-policy.js';
 import { TokenService } from './token.service.js';
 
 @Module({
@@ -34,7 +35,7 @@ import { TokenService } from './token.service.js';
     AuditLogsModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, TokenService],
-  exports: [TokenService],
+  providers: [AuthService, TokenService, DemoPolicy],
+  exports: [TokenService, DemoPolicy],
 })
 export class AuthModule {}

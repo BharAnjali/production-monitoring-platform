@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { UserRole } from '../../users/user.entity.js';
 import type { UsersService } from '../../users/users.service.js';
 import type { TokenService } from '../token.service.js';
+import type { DemoPolicy } from '../demo-policy.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
 function setup(isPublic = false) {
@@ -14,6 +15,9 @@ function setup(isPublic = false) {
     reflector,
     tokens as unknown as TokenService,
     users as unknown as UsersService,
+    {
+      isReadOnly: (email: string) => email === 'demo@x.y',
+    } as unknown as DemoPolicy,
   );
   const req: Record<string, unknown> = { headers: {}, cookies: {} };
   const ctx = {
@@ -56,7 +60,22 @@ describe('JwtAuthGuard', () => {
       email: 'a@b.c',
       fullName: 'A',
       role: UserRole.Admin,
+      readOnly: false,
     });
+  });
+
+  it('marks configured demo accounts as read-only', async () => {
+    const { guard, ctx, req, tokens, users } = setup();
+    req.cookies = { access_token: 'jwt' };
+    tokens.verifyAccessToken.mockResolvedValue(9);
+    users.findActiveById.mockResolvedValue({
+      id: 9,
+      email: 'demo@x.y',
+      fullName: 'Demo',
+      role: UserRole.Developer,
+    });
+    await guard.canActivate(ctx);
+    expect(req.user).toMatchObject({ readOnly: true });
   });
 
   it('accepts a Bearer header when there is no cookie', async () => {

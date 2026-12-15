@@ -8,11 +8,9 @@
  */
 import bcrypt from 'bcrypt';
 import dataSource from '../data-source.js';
-import {
-  Service,
-  ServiceEnvironment as Env,
-} from '../../services/service.entity.js';
+import { Service } from '../../services/service.entity.js';
 import { User, UserRole } from '../../users/user.entity.js';
+import { SEED_SERVICES } from './demo-data.js';
 import { HealthCheck } from '../../health-checks/health-check.entity.js';
 import {
   classify,
@@ -28,61 +26,6 @@ const SEED_USERS: Array<Pick<User, 'email' | 'fullName' | 'role'>> = [
     email: 'oncall@pmp.local',
     fullName: 'Neha Oncall',
     role: UserRole.Developer,
-  },
-];
-
-/**
- * Real, public endpoints made for testing, so the monitor (Phase 4) has live
- * targets with predictable behaviour: OK, slow, and failing. Health stays
- * UNKNOWN until real checks run; nothing here pretends to be a check result.
- */
-const SEED_SERVICES: Array<
-  Pick<
-    Service,
-    'name' | 'description' | 'environment' | 'url' | 'monitoringEnabled'
-  >
-> = [
-  {
-    name: 'public-website',
-    description: 'Marketing site front page',
-    environment: Env.Production,
-    url: 'https://example.com/',
-    monitoringEnabled: true,
-  },
-  {
-    name: 'connectivity-probe',
-    description: 'Returns 204 when outbound internet works',
-    environment: Env.Production,
-    url: 'https://www.google.com/generate_204',
-    monitoringEnabled: true,
-  },
-  {
-    name: 'echo-ok',
-    description: 'Always answers 200',
-    environment: Env.Staging,
-    url: 'https://httpbin.org/status/200',
-    monitoringEnabled: true,
-  },
-  {
-    name: 'echo-slow',
-    description: 'Answers after 3 seconds: expect DEGRADED',
-    environment: Env.Staging,
-    url: 'https://httpbin.org/delay/3',
-    monitoringEnabled: true,
-  },
-  {
-    name: 'echo-failing',
-    description: 'Always answers 503: expect an incident',
-    environment: Env.Development,
-    url: 'https://httpbin.org/status/503',
-    monitoringEnabled: true,
-  },
-  {
-    name: 'edge-trace',
-    description: 'Paused example',
-    environment: Env.Development,
-    url: 'https://www.cloudflare.com/cdn-cgi/trace',
-    monitoringEnabled: false,
   },
 ];
 

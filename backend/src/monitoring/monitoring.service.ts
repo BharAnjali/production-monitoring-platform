@@ -52,6 +52,8 @@ export type RunSummary = {
 };
 
 const TICK_JOB = 'monitoring-tick';
+/** Streaks older than this many intervals are treated as broken (see claim()). */
+export const STALE_AFTER_INTERVALS = 3;
 
 /**
  * The monitoring engine.
@@ -82,6 +84,8 @@ export class MonitoringService
   private running: Promise<RunSummary> | null = null;
   private lastRun: RunSummary | null = null;
   private lastTickAt: Date | null = null;
+  /** When this process started monitoring (the demo host sleeps when idle). */
+  private readonly startedAt = new Date();
   private skippedTicks = 0;
 
   constructor(
@@ -230,6 +234,7 @@ export class MonitoringService
         batchSize: this.cfg.batchSize,
         ...this.cfg.thresholds,
       },
+      startedAt: this.startedAt,
       lastTickAt: this.lastTickAt,
       lastRun: this.lastRun,
     };
@@ -271,19 +276,30 @@ export class MonitoringService
       [this.instanceId, leaseSeconds, ...params, limit],
     );
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
-      `SELECT id, url, health_status, consecutive_failures, consecutive_successes
+      `SELECT id, url, health_status, consecutive_failures, consecutive_successes,
+              (last_checked_at IS NULL OR last_checked_at < UTC_TIMESTAMP(3) - INTERVAL ? SECOND) AS stale
          FROM services
         WHERE lease_owner = ? AND lease_until > UTC_TIMESTAMP(3) AND deleted_at IS NULL
           AND ${where}`,
-      [this.instanceId, ...params],
+      [
+        this.cfg.intervalSeconds * STALE_AFTER_INTERVALS,
+        this.instanceId,
+        ...params,
+      ],
     );
-    return rows.map((r) => ({
-      id: Number(r.id),
-      url: String(r.url),
-      healthStatus: r.health_status as HealthStatus,
-      consecutiveFailures: Number(r.consecutive_failures),
-      consecutiveSuccesses: Number(r.consecutive_successes),
-    }));
+    return rows.map((r) => {
+      // After a long gap (the host slept, or monitoring was paused) old streaks
+      // say nothing about "in a row": start counting again. The health status
+      // itself is kept, so an UNHEALTHY service still needs real recoveries.
+      const stale = Number(r.stale) === 1;
+      return {
+        id: Number(r.id),
+        url: String(r.url),
+        healthStatus: r.health_status as HealthStatus,
+        consecutiveFailures: stale ? 0 : Number(r.consecutive_failures),
+        consecutiveSuccesses: stale ? 0 : Number(r.consecutive_successes),
+      };
+    });
   }
 
   private async checkAndRecord(svc: ClaimedService): Promise<CheckRecord> {

@@ -10,12 +10,15 @@ import { Heartbeat } from '../components/Heartbeat'
 import { IncidentStatus, Severity } from '../components/IncidentBits'
 import { StatusBadge } from '../components/StatusGlyph'
 import { Timeline } from '../components/Timeline'
+import { useAuth } from '../hooks/useAuth'
 import { usePolling } from '../hooks/usePolling'
 import { formatDateTime, formatDuration, formatRelative } from '../utils/format'
 import { SEVERITIES, SEVERITY_LABELS } from '../utils/labels'
 
 export function IncidentDetailPage() {
   const { id } = useParams()
+  const { user } = useAuth()
+  const canAct = !user?.readOnly // the server enforces this too
   const [state, setState] = useState({ loading: true, incident: null, error: '' })
   const [timeline, setTimeline] = useState([])
   const [recent, setRecent] = useState([])
@@ -96,7 +99,7 @@ export function IncidentDetailPage() {
           )}
           {i.description && <p className="page__lede">{i.description}</p>}
         </div>
-        {!resolved && (
+        {!resolved && canAct && (
           <div className="btn-row">
             {i.status === 'OPEN' ? (
               <button className="btn" disabled={busy} onClick={() => act(() => incidentsApi.update(i.id, { status: 'INVESTIGATING' }))}>
@@ -130,7 +133,7 @@ export function IncidentDetailPage() {
         </p>
       )}
 
-      {i.alert?.status === 'ACTIVE' && (
+      {i.alert?.status === 'ACTIVE' && canAct && (
         <div className="callout callout--attention">
           <p>Nobody has acknowledged this alert yet.</p>
           <button className="btn btn--primary" disabled={busy} onClick={() => act(() => alertsApi.acknowledge(i.alert.id))}>
@@ -192,12 +195,13 @@ export function IncidentDetailPage() {
         </section>
       )}
 
-      {!resolved && <ResolveForm incidentId={i.id} onResolved={refresh} />}
+      {!resolved && canAct && <ResolveForm incidentId={i.id} onResolved={refresh} />}
+      {!canAct && <p className="readonly-note" style={{ marginTop: 24 }}>You are using the read-only demo account, so incident actions are hidden.</p>}
 
       <section className="section" aria-labelledby="timeline-h">
         <h2 id="timeline-h">Timeline</h2>
         <Timeline items={timeline} />
-        <NoteForm incidentId={i.id} onAdded={refresh} />
+        {canAct && <NoteForm incidentId={i.id} onAdded={refresh} />}
       </section>
     </main>
   )

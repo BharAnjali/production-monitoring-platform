@@ -4,6 +4,7 @@ import { getErrorMessage } from '../api/client'
 import { alertsApi, markBadgesStale } from '../api/incidents'
 import { Severity } from '../components/IncidentBits'
 import { Pagination } from '../components/Pagination'
+import { useAuth } from '../hooks/useAuth'
 import { usePolling } from '../hooks/usePolling'
 import { formatDateTime, formatRelative } from '../utils/format'
 
@@ -14,6 +15,7 @@ const TABS = [
 ]
 
 export function AlertsPage() {
+  const { user } = useAuth()
   const [status, setStatus] = useState('ACTIVE')
   const [page, setPage] = useState(1)
   const [result, setResult] = useState({ loading: true, data: [], meta: null, error: '' })
@@ -106,7 +108,7 @@ export function AlertsPage() {
                   {a.incident && <Link to={`/incidents/${a.incident.id}`}>View incident</Link>}
                 </div>
               </div>
-              {a.status === 'ACTIVE' && (
+              {a.status === 'ACTIVE' && !user?.readOnly && (
                 <button className="btn btn--primary" disabled={busyId === a.id} onClick={() => acknowledge(a.id)}>
                   {busyId === a.id ? 'Acknowledging…' : 'Acknowledge'}
                 </button>

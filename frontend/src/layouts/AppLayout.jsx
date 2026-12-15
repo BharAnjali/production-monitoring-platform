@@ -91,6 +91,7 @@ export function AppLayout() {
           <span className="sidebar__who">
             <span className="sidebar__name">{user.fullName}</span>
             <span className="sidebar__role">{ROLE_LABELS[user.role] ?? user.role}</span>
+            {user.readOnly && <span className="demo-pill">Read-only demo</span>}
           </span>
           <button className="icon-btn" onClick={onLogout} title="Sign out" aria-label="Sign out">
             <Icon name="signout" />

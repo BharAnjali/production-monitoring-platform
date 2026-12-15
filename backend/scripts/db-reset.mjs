@@ -19,7 +19,7 @@ if (!process.argv.includes('--confirm') || confirm !== db) {
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 console.log(`Resetting database "${db}"...`);
 run('npx nest build');
-run('node --env-file=.env node_modules/typeorm/cli.js -d dist/database/data-source.js schema:drop');
-run('node --env-file=.env node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run');
-run('node --env-file=.env dist/database/seeds/seed.js');
+run('node --env-file-if-exists=.env node_modules/typeorm/cli.js -d dist/database/data-source.js schema:drop');
+run('node --env-file-if-exists=.env node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run');
+run('node --env-file-if-exists=.env dist/database/seeds/seed.js');
 console.log('Done. Restart the backend if it was running, so in-memory state starts clean.');

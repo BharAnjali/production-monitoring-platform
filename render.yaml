@@ -1,0 +1,44 @@
+# Render Blueprint for the backend (NestJS API + monitoring scheduler).
+# Render dashboard -> New -> Blueprint -> pick this repo. Secrets marked
+# `sync: false` are asked for once in the dashboard and never stored in git.
+services:
+  - type: web
+    name: pmp-backend
+    runtime: node
+    plan: free
+    region: singapore            # same region as the TiDB cluster
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    # Applies pending migrations, then starts the API (and the scheduler).
+    startCommand: npm run start:render
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: JWT_ACCESS_SECRET
+        generateValue: true      # Render creates a random secret
+      - key: CORS_ORIGINS
+        sync: false              # https://<your-app>.vercel.app
+      - key: TRUST_PROXY
+        value: "2"               # Vercel rewrite + Render load balancer
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"            # TiDB Cloud
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: production_monitoring
+      - key: DB_SSL
+        value: "true"
+      - key: ALLOW_REGISTRATION
+        value: "false"
+      - key: DEMO_READONLY_EMAILS
+        sync: false              # e.g. demo@yourdomain.dev
+      - key: MONITOR_ENABLED
+        value: "true"
