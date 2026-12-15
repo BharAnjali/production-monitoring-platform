@@ -1,4 +1,5 @@
 import type { DataSourceOptions } from 'typeorm';
+import { SnakeNamingStrategy } from './snake-naming.strategy.js';
 
 type DbEnv = {
   DB_HOST: string;
@@ -29,6 +30,7 @@ export function buildTypeOrmOptions(env: DbEnv): DataSourceOptions {
     // Never let TypeORM alter the schema on its own: schema changes go
     // through reviewed migration files only.
     synchronize: false,
+    namingStrategy: new SnakeNamingStrategy(),
     migrations: [`${import.meta.dirname}/migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',
   };
