@@ -267,6 +267,9 @@ Target (user decision): free hosting on **Vercel + Render + TiDB Cloud Starter**
 | `ci.yml`, `render.yaml`, `vercel.json` | ✅ parse |
 | TiDB itself (v8.5.3, TLS 1.3) | ✅ migrations OK (generated columns, unique indexes, foreign keys); e2e 116/117 → locking-read fix (ADR-017) → race test 3/3 on TiDB, 117/117 on MySQL |
 
+### Found and fixed during the first Render deploy
+- Build failed: `render.yaml` sets `NODE_ENV=production`, so `npm ci` skipped devDependencies (Nest CLI). Reproduced locally; fixed with `npm ci --include=dev`.
+
 ### Found and fixed while writing the guide
 - A local `DB_SOCKET_PATH` from `.env` would have silently overridden the TiDB host → the guide sets it to empty explicitly.
 - The migration CLI demanded `JWT_ACCESS_SECRET` → it now uses a placeholder.
